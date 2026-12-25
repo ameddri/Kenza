@@ -13,8 +13,43 @@ export type CompanionFile = {
   id: string;
   name: string;
   mime: string;
+  size: number;
   createdAt: string;
 };
+
+/** Upload limits. Kept under common serverless request caps (about 4.5 MB). */
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+export const MAX_STORAGE_BYTES = 100 * 1024 * 1024;
+
+/**
+ * File types members can upload. Anything that a browser could run (HTML, SVG, scripts)
+ * is refused, and downloads are always served as attachments with nosniff.
+ */
+export const UPLOAD_TYPES: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+  "image/heic": ".heic",
+  "application/pdf": ".pdf",
+  "text/plain": ".txt",
+  "text/markdown": ".md",
+  "text/csv": ".csv",
+  "application/json": ".json",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+  "audio/mpeg": ".mp3",
+  "audio/mp4": ".m4a",
+  "audio/x-m4a": ".m4a",
+};
+
+function safeFileName(name: string, mime: string): string {
+  const base = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+  const ext = UPLOAD_TYPES[mime] ?? "";
+  if (!base) return `Upload${ext}`;
+  return base;
+}
 
 export type DeskAction =
   | { kind: "task"; title: string }
@@ -116,8 +151,8 @@ export async function deleteCompanionTask(userId: string, companionId: string, t
 
 export async function listCompanionFiles(userId: string, companionId: string): Promise<CompanionFile[]> {
   await ownedCompanion(userId, companionId);
-  const rows = await sql<{ id: string; name: string; mime: string; created_at: string }>(
-    `select id, name, mime, created_at from companion_files
+  const rows = await sql<{ id: string; name: string; mime: string; size: number; created_at: string }>(
+    `select id, name, mime, size, created_at from companion_files
      where user_id = $1 and companion_id = $2
      order by created_at desc`,
     [userId, companionId],
@@ -126,8 +161,37 @@ export async function listCompanionFiles(userId: string, companionId: string): P
     id: row.id,
     name: row.name,
     mime: row.mime,
+    size: Number(row.size ?? 0),
     createdAt: String(row.created_at),
   }));
+}
+
+/** Stores an uploaded file (binary) for a companion window. */
+export async function uploadCompanionFile(
+  userId: string,
+  companionId: string,
+  input: { name: string; mime: string; bytes: Uint8Array },
+): Promise<CompanionFile> {
+  await ownedCompanion(userId, companionId);
+  const mime = input.mime.toLowerCase().split(";")[0].trim();
+  if (!UPLOAD_TYPES[mime]) throw new Error("That file type isn't supported. Try a photo, PDF, document or text file.");
+  if (!input.bytes.byteLength) throw new Error("That file is empty");
+  if (input.bytes.byteLength > MAX_UPLOAD_BYTES) throw new Error("Files can be up to 4 MB");
+  const used = await sqlOne<{ n: string }>(
+    "select coalesce(sum(size), 0)::text as n from companion_files where user_id = $1",
+    [userId],
+  );
+  if (Number(used?.n ?? 0) + input.bytes.byteLength > MAX_STORAGE_BYTES) {
+    throw new Error("Your file space is full (100 MB). Delete a few files to make room.");
+  }
+  const id = newId();
+  const name = safeFileName(input.name, mime);
+  await sql(
+    `insert into companion_files (id, user_id, companion_id, name, mime, content, data, size)
+     values ($1,$2,$3,$4,$5,'',$6,$7)`,
+    [id, userId, companionId, name, mime, Buffer.from(input.bytes), input.bytes.byteLength],
+  );
+  return { id, name, mime, size: input.bytes.byteLength, createdAt: new Date().toISOString() };
 }
 
 export async function createCompanionFile(
@@ -139,20 +203,22 @@ export async function createCompanionFile(
   const name = cleanTitle(input.name) || "Lounge note.txt";
   const content = input.content.slice(0, MAX_FILE_CHARS);
   if (!content.trim()) throw new Error("Write or upload a note first");
-  const mime = (input.mime || "text/plain").slice(0, 80);
+  // Notes are always plain text, whatever the caller claims.
+  const mime = input.mime === "text/markdown" ? "text/markdown" : "text/plain";
   const id = newId();
+  const size = Buffer.byteLength(content, "utf8");
   await sql(
-    `insert into companion_files (id, user_id, companion_id, name, mime, content)
-     values ($1,$2,$3,$4,$5,$6)`,
-    [id, userId, companionId, name, mime, content],
+    `insert into companion_files (id, user_id, companion_id, name, mime, content, size)
+     values ($1,$2,$3,$4,$5,$6,$7)`,
+    [id, userId, companionId, name, mime, content, size],
   );
-  return { id, name, mime, createdAt: new Date().toISOString() };
+  return { id, name, mime, size, createdAt: new Date().toISOString() };
 }
 
 export async function loadCompanionFile(userId: string, companionId: string, fileId: string) {
   await ownedCompanion(userId, companionId);
-  const row = await sqlOne<{ id: string; name: string; mime: string; content: string }>(
-    `select id, name, mime, content from companion_files
+  const row = await sqlOne<{ id: string; name: string; mime: string; content: string; data: Uint8Array | null }>(
+    `select id, name, mime, content, data from companion_files
      where id = $1 and user_id = $2 and companion_id = $3`,
     [fileId, userId, companionId],
   );

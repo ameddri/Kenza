@@ -14,7 +14,11 @@ export async function GET() {
     member_number: number | null;
   }>(
     `select name, xp, streak, tier, member_number from users
-     where tier in ('founding','inner') and email not like 'preview.%'
+     where is_sample = false
+       and role <> 'founder'
+       and tier in ('founding','inner')
+       and stripe_subscription_status in ('active','trialing')
+       and email not like 'preview.%'
      order by xp desc, member_number asc
      limit 12`,
   );

@@ -26,7 +26,26 @@ import type { ChatMessage, CompanionWindow, Vibe } from "@/lib/types";
 import { VIBES } from "@/lib/types";
 
 type DeskTask = { id: string; title: string; completed: boolean };
-type DeskFile = { id: string; name: string; mime: string };
+type DeskFile = { id: string; name: string; mime: string; size?: number };
+
+const UPLOAD_ACCEPT =
+  "image/jpeg,image/png,image/webp,image/gif,image/heic,application/pdf,text/plain,text/markdown,text/csv,application/json,.md,.csv,.docx,.xlsx,.pptx,audio/mpeg,audio/mp4,.m4a";
+
+function formatBytes(bytes = 0): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function fileKind(mime: string): string {
+  if (mime.startsWith("image/")) return "Photo";
+  if (mime === "application/pdf") return "PDF";
+  if (mime.startsWith("audio/")) return "Audio";
+  if (mime.includes("word")) return "Document";
+  if (mime.includes("sheet")) return "Spreadsheet";
+  if (mime.includes("presentation")) return "Slides";
+  return "Note";
+}
 type DeskTab = "chat" | "tasks" | "files" | "prefs";
 
 const STARTERS = [
@@ -94,6 +113,7 @@ export default function LoungePage() {
   const [taskDraft, setTaskDraft] = useState("");
   const [fileName, setFileName] = useState("");
   const [fileBody, setFileBody] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [nickname, setNickname] = useState("");
   const [standingNotes, setStandingNotes] = useState("");
   const [voiceSpeed, setVoiceSpeed] = useState(1);
@@ -905,28 +925,51 @@ export default function LoungePage() {
           >
             <input className="field" value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="File name" />
             <textarea className="field" value={fileBody} onChange={(e) => setFileBody(e.target.value)} placeholder="Write a note" rows={4} />
-            <label className="btn btn-ghost file-pick">
-              Upload a text file
-              <input
-                type="file"
-                accept=".txt,.md,.json,text/plain"
-                hidden
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (!file) return;
-                  void file.text().then((content) => {
-                    setFileName(file.name);
-                    setFileBody(content.slice(0, 80000));
-                  });
-                }}
-              />
-            </label>
-            <button className="btn btn-gold" type="submit">Save file</button>
+            <button className="btn btn-gold" type="submit">Save note</button>
           </form>
+          <label className={`btn btn-ghost file-pick ${uploading ? "busy" : ""}`}>
+            {uploading ? "Uploading…" : "Upload a photo, PDF or document"}
+            <input
+              type="file"
+              accept={UPLOAD_ACCEPT}
+              hidden
+              disabled={uploading}
+              onChange={(event) => {
+                const input = event.currentTarget;
+                const file = input.files?.[0];
+                if (!file || !activeCompanionId) return;
+                if (file.size > 4 * 1024 * 1024) {
+                  setError("Files can be up to 4 MB");
+                  input.value = "";
+                  return;
+                }
+                const form = new FormData();
+                form.set("companionId", activeCompanionId);
+                form.set("file", file);
+                setUploading(true);
+                setError("");
+                void fetch("/api/companion-desk", { method: "POST", body: form, credentials: "same-origin" })
+                  .then(async (response) => {
+                    const data = (await response.json().catch(() => ({}))) as { file?: DeskFile; error?: string };
+                    if (!response.ok || !data.file) throw new Error(data.error || "Could not upload that file");
+                    setFiles((prev) => [data.file as DeskFile, ...prev]);
+                  })
+                  .catch((err) => setError(err instanceof Error ? err.message : "Could not upload that file"))
+                  .finally(() => {
+                    setUploading(false);
+                    input.value = "";
+                  });
+              }}
+            />
+          </label>
+          <p className="muted desk-hint">Up to 4 MB each. Photos, PDFs, Word, Excel, PowerPoint, text and audio.</p>
           <div className="desk-list">
             {files.map((file) => (
               <div key={file.id} className="desk-row">
-                <span>{file.name}</span>
+                <span className="desk-file">
+                  <span>{file.name}</span>
+                  <span className="muted desk-file-meta">{fileKind(file.mime)}{file.size ? ` · ${formatBytes(file.size)}` : ""}</span>
+                </span>
                 <div className="desk-actions">
                   <a className="btn btn-ghost" href={`/api/companion-desk?companionId=${encodeURIComponent(activeCompanionId)}&fileId=${encodeURIComponent(file.id)}`}>
                     Download
@@ -985,7 +1028,16 @@ export default function LoungePage() {
           <label className="muted">Standing notes</label>
           <textarea className="field" value={standingNotes} onChange={(e) => setStandingNotes(e.target.value)} rows={4} placeholder="How she should talk, remember, or show up" />
           <label className="muted">Voice speed · {voiceSpeed.toFixed(2)}</label>
-          <input type="range" min={0.7} max={1.4} step={0.05} value={voiceSpeed} onChange={(e) => setVoiceSpeed(Number(e.target.value))} />
+          <input
+            type="range"
+            className="lux-range"
+            min={0.7}
+            max={1.4}
+            step={0.05}
+            value={voiceSpeed}
+            style={{ "--fill": `${((voiceSpeed - 0.7) / 0.7) * 100}%` } as React.CSSProperties}
+            onChange={(e) => setVoiceSpeed(Number(e.target.value))}
+          />
           <label className="desk-check">
             <input type="checkbox" checked={voiceOn} onChange={(e) => setVoiceOn(e.target.checked)} />
             Voice replies on

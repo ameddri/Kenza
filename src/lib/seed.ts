@@ -149,11 +149,6 @@ export async function seedClub() {
 
   if (demoId) await seedDemoPlanner(demoId);
 
-  for (const [id, email] of [
-    ["71111111-1111-4111-8111-111111111001", "hello@northroom.studio"],
-    ["71111111-1111-4111-8111-111111111002", "join@lateletter.co"],
-    ["71111111-1111-4111-8111-111111111003", "rsvp@goldenhour.club"],
-  ] as const) {
-    await sql(`insert into waitlist (id, email) values ($1,$2) on conflict (email) do nothing`, [id, email]);
-  }
+  // Demo waitlist emails used to be seeded here. They are no longer added, and the
+  // founder dashboard ignores any rows an earlier build created.
 }
