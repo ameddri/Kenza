@@ -5,7 +5,8 @@ import {
   toneById,
   type CompanionProfile,
 } from "@/lib/companion-catalog";
-import { lookById, portraitSrc } from "@/lib/portrait";
+import { lookById } from "@/lib/portrait";
+import { CompanionPortrait } from "./CompanionPortrait";
 
 export function silhouettePath(shape: CompanionProfile["shape"]): string {
   switch (shape) {
@@ -39,7 +40,9 @@ export function CompanionPreview({ profile, portrait = false }: { profile: Compa
       <p className="gold" style={{ margin: 0, letterSpacing: "0.16em", fontSize: 12 }}>LIVE PREVIEW</p>
       <div style={{ display: "grid", placeItems: "center", minHeight: 220, borderRadius: 20, background: "rgba(9,8,7,0.45)", border: "1px solid var(--line)" }}>
         {showPortrait ? (
-          <img src={portraitSrc(profile.look)} alt={`${profile.name}, ${look?.label ?? "signature look"}`} style={{ width: 168, height: 220, objectFit: "cover", objectPosition: "center 18%", borderRadius: 24, border: "1px solid var(--line)" }} />
+          <div className="preview-portrait">
+            <CompanionPortrait companion={profile} alt={`${profile.name}, ${look?.label ?? "signature look"}`} />
+          </div>
         ) : (
           <svg viewBox="0 0 100 140" width="132" height="184" aria-hidden="true">
             <path d={silhouettePath(profile.shape)} fill={shade?.hex ?? "#E4BE9E"} />

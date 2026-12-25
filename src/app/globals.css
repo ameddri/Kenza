@@ -1146,10 +1146,14 @@ img { max-width: 100%; display: block; }
 }
 
 .parlor-composer-actions {
-  display: grid;
-  grid-template-columns: 88px 1fr;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
   gap: 8px;
 }
+
+.parlor-composer-actions .parlor-mic { min-width: 88px; }
+.parlor-composer-actions .btn { min-width: 112px; flex: 0 0 auto; }
 
 .parlor-mic {
   min-height: 48px;
@@ -1252,18 +1256,26 @@ img { max-width: 100%; display: block; }
   padding: 8px;
 }
 
-.parlor-call-caption {
+.parlor-call-status {
   position: absolute;
   left: 12px;
   right: 12px;
   bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 34%;
+  pointer-events: none;
+}
+
+.parlor-call-caption {
   padding: 10px 12px;
   border-radius: 14px;
   background: rgba(9, 8, 7, 0.72);
   color: var(--ivory);
   overflow-wrap: anywhere;
-  max-height: 28%;
   overflow: auto;
+  pointer-events: auto;
 }
 
 .parlor-call-bar {
@@ -1282,10 +1294,6 @@ img { max-width: 100%; display: block; }
 }
 
 .parlor-call-note {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 64px;
   margin: 0;
   padding: 8px 10px;
   border-radius: 12px;
@@ -1477,4 +1485,103 @@ img { max-width: 100%; display: block; }
     justify-content: center;
   }
   .top-nav.many .top-pill { flex: 0 0 auto; }
+}
+
+/* ---------- Illustrated companion portraits ---------- */
+.companion-art { display: block; width: 100%; height: 100%; overflow: hidden; }
+.companion-art svg { display: block; width: 100%; height: 100%; }
+.companion-art .ca-mouth { transition: transform 0.12s ease; }
+.companion-art.speaking .ca-mouth { animation: ca-talk 0.32s ease-in-out infinite alternate; }
+@keyframes ca-talk {
+  from { transform: scaleY(1); }
+  to { transform: scaleY(1.7); }
+}
+.call-portrait .companion-art { position: absolute; inset: 0; }
+.call-portrait.breathing .companion-art { animation: breathe 5.6s ease-in-out infinite; transform-origin: center 30%; }
+.companion-window .companion-window-face,
+.companion-window img.companion-window-face {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  object-fit: cover;
+  flex: 0 0 auto;
+}
+.preview-portrait {
+  width: 168px;
+  height: 220px;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.preview-portrait img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; }
+.parlor-live-face {
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+.parlor-live-face img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; }
+.parlor-call-art { width: 100%; height: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  .companion-art.speaking .ca-mouth,
+  .call-portrait.breathing .companion-art { animation: none; }
+}
+
+/* ---------- Lounge: member camera, transcript ---------- */
+.lounge-pip {
+  position: absolute;
+  top: 56px;
+  right: 12px;
+  z-index: 3;
+  width: 96px;
+  height: 128px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  object-fit: cover;
+  background: #120f0d;
+  transform: scaleX(-1);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+}
+.transcript-toggle { justify-self: start; }
+.lounge-privacy-note { margin: 0; font-size: 13px; }
+@media (min-width: 960px) {
+  .lounge-pip { width: 132px; height: 176px; top: 64px; right: 16px; }
+}
+
+/* ---------- Customizer ---------- */
+.look-pick-face {
+  width: 100%;
+  height: 220px;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.look-pick-face img { width: 100%; height: 100%; object-fit: cover; object-position: center 16%; }
+.design-mini {
+  position: sticky;
+  top: 112px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: rgba(18, 16, 14, 0.94);
+  backdrop-filter: blur(14px);
+}
+.design-mini-face {
+  width: 48px;
+  height: 64px;
+  border-radius: 12px;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+.design-mini-face img { width: 100%; height: 100%; object-fit: cover; object-position: center 16%; }
+.design-mini-text { display: grid; gap: 2px; min-width: 0; }
+.design-mini-text strong { font-size: 22px; line-height: 1; }
+.design-mini-text span { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 960px) {
+  .design-mini { top: 84px; }
 }

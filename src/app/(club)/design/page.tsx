@@ -1,12 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { CompanionPortrait } from "@/components/CompanionPortrait";
 import { CompanionPreview } from "@/components/CompanionPreview";
 import { useCompanionLook } from "@/components/PortraitProvider";
 import { api } from "@/lib/client";
 import {
   COMPANION_REGIONS,
   DEFAULT_COMPANION,
+  nationalityById,
+  shadeById,
+  shapeById,
   type CompanionProfile,
   type Nationality,
 } from "@/lib/companion-catalog";
@@ -105,6 +109,16 @@ export default function DesignPage() {
         )}
       </div>
 
+      <div className="design-mini" aria-hidden="true">
+        <div className="design-mini-face"><CompanionPortrait companion={profile} /></div>
+        <div className="design-mini-text">
+          <strong className="serif">{profile.name || "Your companion"}</strong>
+          <span className="muted">
+            {nationalityById(profile.nationality)?.label ?? ""} · {shapeById(profile.shape)?.label ?? ""} · {shadeById(profile.shade)?.label ?? ""}
+          </span>
+        </div>
+      </div>
+
       <div style={{ display: "grid", gap: 18 }} className="design-grid">
         <CompanionPreview profile={profile} portrait />
         <div className="card" style={{ padding: 20, display: "grid", gap: 12 }}>
@@ -126,7 +140,7 @@ export default function DesignPage() {
 
       <section className="card" style={{ padding: 20 }}>
         <h2 className="serif" style={{ marginTop: 0 }}>Signature looks</h2>
-        <p className="muted" style={{ marginTop: 0 }}>Choose the portrait that appears in your preview, club avatars, and video-call lounge.</p>
+        <p className="muted" style={{ marginTop: 0 }}>Choose her evening look. Your nationality, shape and shade choices draw her portrait in the preview, the lounge and the parlor.</p>
         <div className="look-pick">
           {(catalog.looks ?? []).map((look) => (
             <button
@@ -135,7 +149,9 @@ export default function DesignPage() {
               className={`look-pick-card ${profile.look === look.id ? "active" : ""}`}
               onClick={() => setProfile({ ...profile, look: look.id })}
             >
-              <img src={look.src} alt={`${look.label}, ${look.hint}`} />
+              <div className="look-pick-face">
+                <CompanionPortrait companion={{ ...profile, look: look.id }} alt={`${look.label}, ${look.hint}`} />
+              </div>
               <span className="serif" style={{ display: "block", fontSize: 24, marginTop: 10 }}>{look.label}</span>
               <span className="muted" style={{ display: "block", fontSize: 13 }}>{look.hint}</span>
             </button>

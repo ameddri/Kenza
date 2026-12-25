@@ -5,16 +5,23 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useCompanionLook } from "@/components/PortraitProvider";
 import { api } from "@/lib/client";
 import { DEFAULT_COMPANION, nationalityById, type CompanionProfile } from "@/lib/companion-catalog";
-import { isRtlLanguage, LANGUAGES, speechLang, type LanguageId } from "@/lib/languages";
+import { isRtlLanguage, LANGUAGES, type LanguageId } from "@/lib/languages";
 import {
   fetchNeuralSpeech,
+  NEURAL_VOICE_PAUSED,
+  neuralVoiceConfigured,
   playLoungeBytes,
+  primeBrowserSpeech,
+  rememberNeuralVoice,
   speakWithBrowser,
   stopLoungePlayback,
   unlockLoungeAudio,
   whenVoicesReady,
 } from "@/lib/lounge-voice";
-import { isSignatureLook, portraitSrc } from "@/lib/portrait";
+import { micErrorMessage, recognitionLang, requestCallCamera, stopStream } from "@/lib/parlor-speech";
+import { listenOneTurn, type Turn } from "@/lib/turn-listener";
+import { CompanionPortrait } from "@/components/CompanionPortrait";
+import { isSignatureLook } from "@/lib/portrait";
 import type { ChatMessage, CompanionWindow, Vibe } from "@/lib/types";
 import { VIBES } from "@/lib/types";
 
@@ -47,6 +54,7 @@ type LoungePayload = {
   language?: LanguageId;
   canChooseVibe: boolean;
   sharesWithCompanionModel?: boolean;
+  neuralVoice?: boolean;
   companion?: CompanionWindow | CompanionProfile;
   companions?: CompanionWindow[];
   activeCompanionId?: string;
@@ -70,7 +78,8 @@ export default function LoungePage() {
   const [elapsed, setElapsed] = useState(0);
   const [muted, setMuted] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
-  const [cameraOn, setCameraOn] = useState(true);
+  const [selfCamOn, setSelfCamOn] = useState(false);
+  const [showTranscript, setShowTranscript] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [recording, setRecording] = useState(false);
   const [liveTalk, setLiveTalk] = useState(false);
@@ -90,13 +99,14 @@ export default function LoungePage() {
   const [voiceSpeed, setVoiceSpeed] = useState(1);
   const historyRef = useRef<HTMLDivElement>(null);
   const deskPanelRef = useRef<HTMLElement>(null);
-  const recognitionRef = useRef<{ stop: () => void } | null>(null);
+  const turnRef = useRef<Turn | null>(null);
+  const pipRef = useRef<HTMLVideoElement>(null);
+  const camStreamRef = useRef<MediaStream | null>(null);
   const speakTimerRef = useRef<number | null>(null);
   const speakGenRef = useRef(0);
   const speechDoneRef = useRef<(() => void) | null>(null);
   const clipRef = useRef<{ text: string; bytes: ArrayBuffer; contentType: string } | null>(null);
   const listenModeRef = useRef<"idle" | "voice" | "live">("idle");
-  const transcriptRef = useRef("");
   const liveTalkRef = useRef(false);
   const liveMutedRef = useRef(false);
   const liveLoopRef = useRef(0);
@@ -131,6 +141,7 @@ export default function LoungePage() {
     if (data.language) setLanguage(data.language);
     setCanChooseVibe(data.canChooseVibe);
     setSharesWithCompanionModel(Boolean(data.sharesWithCompanionModel));
+    if (typeof data.neuralVoice === "boolean") rememberNeuralVoice(data.neuralVoice);
     if (data.companion) {
       setCompanion(data.companion);
       if ("look" in data.companion && isSignatureLook(data.companion.look)) setLook(data.companion.look);
@@ -169,6 +180,21 @@ export default function LoungePage() {
   }, [look]);
 
   useEffect(() => {
+    // The full transcript starts open on desktop; on a phone the captions are enough until asked.
+    setShowTranscript(window.matchMedia("(min-width: 960px)").matches);
+  }, []);
+
+  useEffect(() => {
+    const video = pipRef.current;
+    const stream = camStreamRef.current;
+    if (!video || !stream || !selfCamOn) return;
+    video.srcObject = stream;
+    video.muted = true;
+    video.playsInline = true;
+    void video.play().catch(() => undefined);
+  }, [selfCamOn, inCall, deskTab]);
+
+  useEffect(() => {
     if (!activeCompanionId) return;
     refreshDesk(activeCompanionId).catch(() => undefined);
   }, [activeCompanionId]);
@@ -201,8 +227,10 @@ export default function LoungePage() {
       speakGenRef.current += 1;
       stopLoungePlayback();
       if (speakTimerRef.current) window.clearTimeout(speakTimerRef.current);
-      recognitionRef.current?.stop();
+      turnRef.current?.cancel();
       liveTalkRef.current = false;
+      stopStream(camStreamRef.current);
+      camStreamRef.current = null;
     };
   }, []);
 
@@ -223,8 +251,8 @@ export default function LoungePage() {
 
   function stopListening() {
     listenModeRef.current = "idle";
-    recognitionRef.current?.stop();
-    recognitionRef.current = null;
+    turnRef.current?.cancel();
+    turnRef.current = null;
     setRecording(false);
   }
 
@@ -312,6 +340,15 @@ export default function LoungePage() {
           }
           setNeedsReplay(true);
         }
+        // With ElevenLabs or OpenAI voice configured, a hiccup stays quiet (Replay is offered)
+        // instead of switching to the robotic browser voice.
+        if (await neuralVoiceConfigured()) {
+          if (speakGenRef.current === gen) {
+            setMicNote(NEURAL_VOICE_PAUSED);
+            clearSpeaking();
+          }
+          return;
+        }
         speakBrowser(text, gen);
       })();
     });
@@ -396,7 +433,14 @@ export default function LoungePage() {
     };
     setMessages((prev) => [...prev, pending]);
     try {
-      const data = await api<{ member: ChatMessage; soraya: ChatMessage; card?: ChatMessage | null; language?: LanguageId; companion?: CompanionWindow }>(
+      const data = await api<{
+        member: ChatMessage;
+        soraya: ChatMessage;
+        card?: ChatMessage | null;
+        language?: LanguageId;
+        companion?: CompanionWindow;
+        source?: "live" | "builtin" | "unavailable";
+      }>(
         "/api/chat",
         {
           method: "POST",
@@ -408,6 +452,13 @@ export default function LoungePage() {
           }),
         },
       );
+      if (data.source === "unavailable") {
+        // The live model is configured but didn't answer: say so, don't fake a reply.
+        setMessages((prev) => [...prev.filter((message) => message.id !== pending.id), data.member]);
+        setError(data.soraya.content);
+        if (liveTalkRef.current) setLiveStatus("listening");
+        return;
+      }
       setMessages((prev) => [
         ...prev.filter((message) => message.id !== pending.id),
         data.member,
@@ -441,121 +492,102 @@ export default function LoungePage() {
     void send(draft);
   }
 
-  function speechRecognitionCtor() {
-    type Recognition = {
-      lang: string;
-      continuous: boolean;
-      interimResults: boolean;
-      onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }> }) => void) | null;
-      onerror: ((event: { error?: string }) => void) | null;
-      onend: (() => void) | null;
-      start: () => void;
-      stop: () => void;
-    };
-    const speechWindow = window as Window & {
-      SpeechRecognition?: new () => Recognition;
-      webkitSpeechRecognition?: new () => Recognition;
-    };
-    return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition ?? null;
+  function delay(ms: number) {
+    return new Promise((resolve) => window.setTimeout(resolve, ms));
   }
 
-  function noteMicProblem(code?: string) {
-    if (code === "not-allowed" || code === "service-not-allowed") {
-      setMicNote("Microphone access is blocked. Allow the mic for this site, then try Voice msg or Live Talk again.");
-      return;
-    }
-    if (code === "audio-capture") {
-      setMicNote("No microphone was found. You can still type your message.");
-      return;
-    }
-    setMicNote("Voice listening stopped. You can tap Voice msg or Live Talk to try again.");
-  }
-
-  function startListening(mode: "voice" | "live") {
-    if (!inCall || busyRef.current) return;
-    const SpeechRecognition = speechRecognitionCtor();
-    if (!SpeechRecognition) {
-      setMicNote("Voice listening is not available in this browser. You can still type.");
-      return;
-    }
-    stopListening();
-    transcriptRef.current = "";
-    setLiveTranscript("");
-    setMicNote("");
-    const recognition = new SpeechRecognition();
-    recognition.lang = speechLang(languageRef.current);
-    recognition.continuous = mode === "live";
-    recognition.interimResults = true;
-    recognition.onresult = (event) => {
-      let transcript = "";
-      for (let index = 0; index < event.results.length; index += 1) {
-        transcript += event.results[index]?.[0]?.transcript ?? "";
-      }
-      const clean = transcript.replace(/\s+/g, " ").trim();
-      transcriptRef.current = clean;
-      setLiveTranscript(clean);
-      if (mode === "voice") setDraft(clean);
-    };
-    recognition.onerror = (event) => {
-      if (event.error === "no-speech" || event.error === "aborted") return;
-      noteMicProblem(event.error);
-      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        endLiveTalk();
-        stopListening();
-      }
-    };
-    recognition.onend = () => {
-      const finishedMode = listenModeRef.current;
-      const transcript = transcriptRef.current.trim();
-      recognitionRef.current = null;
-      setRecording(false);
-      if (finishedMode === "voice") {
-        listenModeRef.current = "idle";
-        if (transcript) void send(transcript);
-        return;
-      }
-      if (finishedMode === "live" && liveTalkRef.current && !liveMutedRef.current) {
-        listenModeRef.current = "idle";
-        if (transcript) void finishLiveTurn(transcript);
-        else window.setTimeout(() => {
-          if (liveTalkRef.current && !liveMutedRef.current && listenModeRef.current === "idle") startListening("live");
-        }, 280);
-      }
-    };
-    recognitionRef.current = recognition;
-    listenModeRef.current = mode;
-    try {
-      recognition.start();
-      setRecording(mode === "voice");
-      if (mode === "live") setLiveStatus("listening");
-    } catch {
-      noteMicProblem();
-      listenModeRef.current = "idle";
-    }
-  }
-
-  function toggleVoiceMessage() {
+  /** One-shot voice message: listen for one turn, then send it. */
+  async function toggleVoiceMessage() {
     unlockLoungeAudio();
+    primeBrowserSpeech();
     if (liveTalkRef.current) endLiveTalk();
     if (listenModeRef.current === "voice") {
-      recognitionRef.current?.stop();
+      turnRef.current?.stop();
       return;
     }
-    startListening("voice");
+    if (!inCall || busyRef.current) return;
+    stopVoice();
+    setMicNote("");
+    setLiveTranscript("");
+    listenModeRef.current = "voice";
+    setRecording(true);
+    const turn = listenOneTurn({
+      lang: recognitionLang(languageRef.current),
+      silenceMs: 1600,
+      recorderMs: 12000,
+      onInterim: (text) => {
+        setLiveTranscript(text);
+        setDraft(text);
+      },
+      onListening: (mode) => {
+        if (mode === "recorder") setMicNote("Recording… tap Stop when you finish.");
+      },
+    });
+    turnRef.current = turn;
+    const result = await turn.done;
+    if (turnRef.current === turn) turnRef.current = null;
+    listenModeRef.current = "idle";
+    setRecording(false);
+    if (result.error) setMicNote(result.error);
+    else setMicNote("");
+    const text = result.text.trim();
+    if (text) void send(text);
   }
 
-  async function finishLiveTurn(transcript: string) {
-    const loop = liveLoopRef.current;
-    if (!liveTalkRef.current || loop !== liveLoopRef.current) return;
-    setLiveStatus("thinking");
-    stopListening();
-    await send(transcript, true);
-    if (!liveTalkRef.current || loop !== liveLoopRef.current) return;
-    if (liveMutedRef.current) {
-      setLiveStatus("");
-      return;
+  /**
+   * Live Talk: listen for one turn, release the mic, send, wait for her to finish
+   * speaking, then listen again. The same release-the-mic loop the Parlor call uses,
+   * which keeps Android Chrome's recognizer from jamming and her voice out of the mic.
+   */
+  async function runLiveLoop(loop: number) {
+    let failures = 0;
+    while (liveTalkRef.current && loop === liveLoopRef.current) {
+      if (liveMutedRef.current) {
+        setLiveStatus("");
+        return;
+      }
+      if (busyRef.current) {
+        await delay(200);
+        continue;
+      }
+      setLiveStatus("listening");
+      setLiveTranscript("");
+      listenModeRef.current = "live";
+      const turn = listenOneTurn({
+        lang: recognitionLang(languageRef.current),
+        onInterim: setLiveTranscript,
+      });
+      turnRef.current = turn;
+      const result = await turn.done;
+      if (turnRef.current === turn) turnRef.current = null;
+      listenModeRef.current = "idle";
+      if (!liveTalkRef.current || loop !== liveLoopRef.current) return;
+      if (result.fatal) {
+        setMicNote(result.error ?? micErrorMessage({ error: "not-allowed" }));
+        endLiveTalk();
+        return;
+      }
+      const text = result.text.trim();
+      if (!text) {
+        if (result.error) {
+          failures += 1;
+          setMicNote(result.error);
+          if (failures >= 3) {
+            setMicNote("Live Talk paused because the mic kept dropping. Tap Live Talk to try again, or type.");
+            endLiveTalk();
+            return;
+          }
+        }
+        await delay(result.error ? 900 : 250);
+        continue;
+      }
+      failures = 0;
+      setMicNote("");
+      setLiveStatus("thinking");
+      await send(text, true);
+      if (!liveTalkRef.current || loop !== liveLoopRef.current) return;
+      await delay(300);
     }
-    startListening("live");
   }
 
   function endLiveTalk() {
@@ -570,6 +602,9 @@ export default function LoungePage() {
 
   function startLiveTalk() {
     unlockLoungeAudio();
+    primeBrowserSpeech();
+    if (listenModeRef.current === "voice") stopListening();
+    stopVoice();
     setVoiceOn(true);
     setMuted(false);
     setLiveMuted(false);
@@ -578,7 +613,7 @@ export default function LoungePage() {
     liveTalkRef.current = true;
     setLiveTalk(true);
     setMicNote("");
-    startListening("live");
+    void runLiveLoop(liveLoopRef.current);
   }
 
   async function beginLiveTalk(companionId: string) {
@@ -607,7 +642,36 @@ export default function LoungePage() {
       setLiveStatus("");
       return;
     }
-    if (liveTalkRef.current && !busyRef.current && !speaking) startListening("live");
+    if (liveTalkRef.current) {
+      liveLoopRef.current += 1;
+      void runLiveLoop(liveLoopRef.current);
+    }
+  }
+
+  /** Opens the member's own camera as a small, video-only picture-in-picture. */
+  async function toggleSelfCam() {
+    if (selfCamOn) {
+      stopStream(camStreamRef.current);
+      camStreamRef.current = null;
+      if (pipRef.current) pipRef.current.srcObject = null;
+      setSelfCamOn(false);
+      return;
+    }
+    try {
+      const stream = await requestCallCamera();
+      camStreamRef.current = stream;
+      setSelfCamOn(stream.getVideoTracks().length > 0);
+    } catch (err) {
+      const name = err && typeof err === "object" && "name" in err ? String(err.name) : "";
+      setMicNote(
+        name === "NotAllowedError"
+          ? "Camera access is blocked. Allow the camera for this site in Chrome, then tap Camera again."
+          : name === "NotFoundError"
+            ? "No camera was found on this device."
+            : "The camera didn't open. The call continues without it.",
+      );
+      setSelfCamOn(false);
+    }
   }
 
   function endCall() {
@@ -615,12 +679,14 @@ export default function LoungePage() {
     endLiveTalk();
     stopListening();
     stopVoice();
+    stopStream(camStreamRef.current);
+    camStreamRef.current = null;
+    setSelfCamOn(false);
   }
 
   function startCall() {
     setInCall(true);
     setElapsed(0);
-    setCameraOn(true);
   }
 
   function ReplayButton({ text, label }: { text: string; label: string }) {
@@ -648,7 +714,7 @@ export default function LoungePage() {
                 onClick={() => void openWindow(window.id)}
                 aria-pressed={window.id === activeCompanionId}
               >
-                <img src={portraitSrc(window.look)} alt="" />
+                <CompanionPortrait companion={window} className="companion-window-face" />
                 <span>{window.name}</span>
               </button>
               <button
@@ -718,7 +784,7 @@ export default function LoungePage() {
         })}
       </div>
 
-      {inCall && deskTab === "chat" && (
+      {inCall && deskTab === "chat" && !lastMember && (
         <div className="lounge-starters" aria-label="Conversation starters">
           {STARTERS.map((starter) => (
             <button
@@ -961,18 +1027,28 @@ export default function LoungePage() {
 
       {(deskTab === "chat" || !inCall) && <div className="call-shell">
         <div className={`call-stage ${inCall ? "live" : "ended"}`}>
-          <div className={`call-portrait ${cameraOn && inCall ? "breathing" : ""}`}>
-            {inCall && cameraOn ? (
-              <img src={portraitSrc(companion.look)} alt={`${companion.name} on a private video call`} />
-            ) : inCall ? (
-              <div className="call-camera-off">
-                <div className="serif" style={{ fontSize: 46 }}>{companion.name}</div>
-                <p className="muted">Camera is off</p>
-              </div>
-            ) : (
-              <img src={portraitSrc(companion.look)} alt="" className="call-ended-portrait" />
-            )}
+          <div className={`call-portrait ${inCall ? "breathing" : ""}`}>
+            <CompanionPortrait
+              companion={companion}
+              speaking={speaking && inCall}
+              className={inCall ? "" : "call-ended-portrait"}
+              alt={inCall ? `${companion.name} on a private video call` : ""}
+            />
           </div>
+
+          {inCall && selfCamOn && (
+            <video
+              ref={pipRef}
+              className="lounge-pip"
+              autoPlay
+              playsInline
+              muted
+              aria-label="Your camera"
+              onLoadedMetadata={(event) => {
+                void event.currentTarget.play().catch(() => undefined);
+              }}
+            />
+          )}
 
           <div className="call-topbar">
             <div className="call-live">
@@ -1003,11 +1079,6 @@ export default function LoungePage() {
         {inCall && (
           <div className="call-dock">
             <div className="call-captions" dir={rtl ? "rtl" : "ltr"}>
-              {lastMember && (
-                <p className="caption-line member">
-                  <strong>You</strong> {lastMember.content}
-                </p>
-              )}
               {(busy || lastCompanion) && (
                 <div className="caption-line companion">
                   <strong>{companion.name}</strong> {busy ? "is listening…" : lastCompanion?.content}
@@ -1044,7 +1115,7 @@ export default function LoungePage() {
                         : liveStatus === "speaking" || speaking
                           ? `${companion.name} is speaking…`
                           : "Listening…"
-                    : liveTranscript || "Listening…"}
+                    : liveTranscript || "Listening… tap Stop when you finish"}
                 </span>
               </div>
             )}
@@ -1071,7 +1142,7 @@ export default function LoungePage() {
                   type="button"
                   className={`composer-btn ${recording ? "recording" : ""}`}
                   disabled={busy || liveTalk}
-                  onClick={toggleVoiceMessage}
+                  onClick={() => void toggleVoiceMessage()}
                 >
                   {recording ? "Stop" : "Voice msg"}
                 </button>
@@ -1100,8 +1171,13 @@ export default function LoungePage() {
               }} aria-pressed={voiceOn} aria-label={voiceOn ? "Turn voice off" : "Turn voice on"}>
                 {voiceOn ? "Voice" : "Voice off"}
               </button>
-              <button className={`call-btn ${cameraOn ? "" : "off"}`} onClick={() => setCameraOn((value) => !value)} aria-pressed={cameraOn} aria-label={cameraOn ? "Turn camera off" : "Turn camera on"}>
-                {cameraOn ? "Camera" : "Camera off"}
+              <button
+                className={`call-btn ${selfCamOn ? "active" : "off"}`}
+                onClick={() => void toggleSelfCam()}
+                aria-pressed={selfCamOn}
+                aria-label={selfCamOn ? "Turn your camera off" : "Turn your camera on"}
+              >
+                {selfCamOn ? "Camera on" : "Camera"}
               </button>
               <button className="call-btn end" onClick={endCall} aria-label="End call">End call</button>
             </div>
@@ -1109,7 +1185,18 @@ export default function LoungePage() {
         )}
       </div>}
 
-      {(deskTab === "chat" && (messages.length > 0 || sharesWithCompanionModel)) && (
+      {deskTab === "chat" && messages.length > 0 && (
+        <button
+          type="button"
+          className="chip transcript-toggle"
+          aria-expanded={showTranscript}
+          onClick={() => setShowTranscript((value) => !value)}
+        >
+          {showTranscript ? "Hide transcript" : `Show transcript (${messages.filter((m) => !m.card).length})`}
+        </button>
+      )}
+
+      {deskTab === "chat" && showTranscript && messages.length > 0 && (
         <div className="card call-chat">
           <div className="call-history" ref={historyRef}>
             {messages.map((message) => (
@@ -1137,12 +1224,13 @@ export default function LoungePage() {
               </div>
             ))}
           </div>
-          {sharesWithCompanionModel && (
-            <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-              Your lounge messages and today&apos;s planner notes are sent to a companion model so {companion.name} can reply.
-            </p>
-          )}
         </div>
+      )}
+
+      {sharesWithCompanionModel && deskTab === "chat" && (
+        <p className="muted lounge-privacy-note">
+          Your lounge messages are sent to an AI model so {companion.name} can reply. <Link href="/privacy" className="gold">Privacy</Link>
+        </p>
       )}
     </div>
   );
