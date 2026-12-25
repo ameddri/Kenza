@@ -1,5 +1,26 @@
 import Link from "next/link";
-import { LEGAL_UPDATED } from "@/lib/legal";
+import { LEGAL_UPDATED, SUPPORT_EMAIL } from "@/lib/legal";
+import { SiteFooter } from "./SiteFooter";
+
+export function supportEmail(): string | null {
+  return SUPPORT_EMAIL;
+}
+
+/** The support address, or a clear note until one is configured. */
+export function Contact() {
+  const email = supportEmail();
+  if (!email) return <span>our contact address, which will be posted here before memberships open</span>;
+  return <a className="gold" href={`mailto:${email}`}>{email}</a>;
+}
+
+export function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+}
 
 export function LegalPage({ title, intro, children }: { title: string; intro?: string; children: React.ReactNode }) {
   return (
@@ -19,12 +40,7 @@ export function LegalPage({ title, intro, children }: { title: string; intro?: s
         {intro && <p className="legal-intro">{intro}</p>}
         {children}
       </article>
-      <nav className="legal-links" aria-label="Legal">
-        <Link href="/privacy">Privacy</Link>
-        <Link href="/terms">Terms</Link>
-        <Link href="/refunds">Refunds</Link>
-        <Link href="/support">Support</Link>
-      </nav>
+      <SiteFooter />
     </div>
   );
 }

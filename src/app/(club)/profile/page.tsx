@@ -174,11 +174,12 @@ export default function ProfilePage() {
           {user.role !== "founder" && (
             canManage ? (
               <>
-                <button className="btn btn-gold" disabled={portalBusy} onClick={() => void openPortal()}>
-                  {portalBusy ? "Opening…" : "Manage or cancel subscription"}
+                <Link href="/account" className="btn btn-gold">Manage or cancel plan</Link>
+                <button className="btn btn-ghost" disabled={portalBusy} onClick={() => void openPortal()}>
+                  {portalBusy ? "Opening…" : "Update card and billing"}
                 </button>
                 <p className="muted profile-note">
-                  Update your card, download receipts, or cancel anytime. Canceling keeps your seat until the end of the period you paid for, or until your trial ends.
+                  Cancel anytime. You keep your seat until the end of the period you paid for, or until your trial ends, and you won&apos;t be charged again.
                 </p>
               </>
             ) : (
@@ -236,7 +237,8 @@ export default function ProfilePage() {
           )}
           <p className="muted profile-note">
             <Link href="/privacy" className="gold">Privacy</Link> · <Link href="/terms" className="gold">Terms</Link> ·{" "}
-            <Link href="/refunds" className="gold">Refunds</Link> · <Link href="/support" className="gold">Support</Link>
+            <Link href="/refunds" className="gold">Refunds</Link> · <Link href="/support" className="gold">Support</Link> ·{" "}
+            <Link href="/account" className="gold">Cancel membership</Link>
           </p>
         </section>
       </div>

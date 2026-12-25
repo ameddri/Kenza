@@ -21,6 +21,12 @@ The companion lounge is a private video-call style conversation. Members can cho
 
 When `ELEVENLABS_API_KEY` is set, the lounge speaks with ElevenLabs `eleven_multilingual_v2`. Otherwise `OPENAI_API_KEY` unlocks OpenAI HD speech. Without either key, the lounge uses the best available browser voice. Live companion replies use `XAI_API_KEY`, `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY` when one of those is set.
 
+## Honesty and safety
+
+Companions are always labelled as AI characters. `src/lib/safety.ts` answers "are you real?" and crisis messages with fixed text before any AI provider is called. Do not remove either.
+
+Members cancel at `/account`. The Terms, Privacy, and Refunds pages are drafts and need a review before launch. Set `SUPPORT_EMAIL` so they show a contact address.
+
 ## Founder
 
 The founder signs in at `/login` or `/login?founder=1` with `founder@soraya.club` or `founder@kenza.club`. Either screen opens the full club and the founder **API Keys** panel.

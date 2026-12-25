@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { AgeConfirm } from "@/components/AgeConfirm";
+import { AiNotice, SiteFooter } from "@/components/SiteFooter";
 import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/client";
 import { SIGNATURE_LOOKS } from "@/lib/portrait";
@@ -59,8 +60,9 @@ export default function LandingPage() {
             Your private circle for conversation, laughs, games, and a calmer day.
           </h1>
           <p className="muted" style={{ fontSize: 18, maxWidth: 560, lineHeight: 1.6 }}>
-            Soraya keeps a warm seat for you: late conversation, a little mischief, and a planner that treats your day like it matters.
+            Soraya is an AI companion who keeps a warm seat for you: late conversation, a little mischief, and a planner that treats your day like it matters.
           </p>
+          <AiNotice />
           <p className="gold" style={{ marginTop: 16, letterSpacing: "0.04em" }}>
             Start with a 5-day free trial. Billing begins after 5 days unless you cancel.
           </p>
@@ -96,7 +98,7 @@ export default function LandingPage() {
         <p className="gold" style={{ letterSpacing: "0.16em", fontSize: 12, margin: 0 }}>COMPANION CUSTOMIZER</p>
         <h2 className="serif" style={{ fontSize: 42, margin: 0 }}>100+ Nationalities, Shapes & Shades</h2>
         <p className="muted" style={{ maxWidth: 680, lineHeight: 1.6, margin: 0 }}>
-          Soraya is the club host. Members can also design a companion of their own: choose a signature look, 100 nationalities, refined shapes, and an inclusive shade palette, then meet that persona on a private video-call lounge in the language they prefer.
+          Soraya is the AI club host. Members can also design an AI companion of their own: choose a signature look, 100 nationalities, refined shapes, and an inclusive shade palette, then chat with that character in a private, video-call style lounge in the language they prefer.
         </p>
         <div>
           <Link href="/join" className="btn btn-ghost">Design yours with a trial</Link>
@@ -111,7 +113,7 @@ export default function LandingPage() {
             <h3 className="serif" style={{ fontSize: 36, margin: "8px 0" }}>$19<span style={{ fontSize: 18 }}>/mo</span></h3>
             <p className="gold" style={{ marginTop: 0 }}>5-day free trial, then $19/mo</p>
             <ul className="muted" style={{ lineHeight: 1.8, paddingLeft: 18 }}>
-              <li>Unlimited Soraya Companion Chat</li>
+              <li>Soraya AI Companion Chat</li>
               <li>Design Your Companion customizer</li>
               <li>Full Game Parlor</li>
               <li>Daily Planner & Virtual Assistant</li>
@@ -147,14 +149,12 @@ export default function LandingPage() {
           </form>
           {waitMsg && <p className="gold" style={{ marginBottom: 0 }}>{waitMsg}</p>}
         </div>
-        <nav className="legal-links" aria-label="Legal">
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/terms">Terms</Link>
-          <Link href="/refunds">Refunds</Link>
-          <Link href="/support">Support</Link>
+        <p className="muted" style={{ textAlign: "center", marginTop: 28, fontSize: 13 }}>
           <Link href="/login?founder=1">Founder entrance</Link>
-        </nav>
+        </p>
       </section>
+
+      <SiteFooter />
 
       <style>{`
         .founding-kicker {

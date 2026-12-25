@@ -2,10 +2,12 @@
 // before Soraya Club takes payments. Business details come from src/lib/legal.ts.
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LegalPage } from "@/components/LegalPage";
-import { GOVERNING_LAW, LEGAL_NAME, SUPPORT_EMAIL } from "@/lib/legal";
+import { Contact, LegalPage } from "@/components/LegalPage";
+import { GOVERNING_LAW, LEGAL_NAME } from "@/lib/legal";
 
 export const metadata: Metadata = { title: "Terms of Service · Soraya Club" };
+
+export const dynamic = "force-dynamic";
 
 export default function TermsPage() {
   return (
@@ -28,7 +30,7 @@ export default function TermsPage() {
       <ul>
         <li>New members get a 5-day free trial with their first subscription. You add a card at checkout, and you are not charged during the trial.</li>
         <li>When the trial ends, your plan continues automatically at the price shown at checkout (currently US$19 per month for Founding Member and US$29 per month for Inner Circle, plus any tax), billed monthly until you cancel.</li>
-        <li>You can cancel any time from your profile with &quot;Manage or cancel subscription&quot;. Cancel before the trial ends and you won&apos;t be charged. After that, cancelling stops the next renewal and you keep access until the end of the month you paid for.</li>
+        <li>You can cancel any time on your <Link href="/account">account page</Link> (also linked from your profile as &quot;Manage or cancel plan&quot;). Cancel before the trial ends and you won&apos;t be charged. After that, cancelling stops the next renewal and you keep access until the end of the month you paid for.</li>
         <li>Payments are processed by Stripe. If a payment fails, we may pause your access until it is fixed.</li>
         <li>We may change prices with at least 30 days&apos; notice by email. A new price applies from your next renewal after the notice, and you can cancel before then.</li>
         <li>Refunds are covered by our <Link href="/refunds">Refund Policy</Link>.</li>
@@ -73,7 +75,7 @@ export default function TermsPage() {
       <h2>Law and disputes</h2>
       <p>
         These terms are governed by the laws of {GOVERNING_LAW}, without limiting any mandatory consumer rights where you live. Please
-        contact us first at <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> so we can try to fix the problem.
+        contact us first at <Contact /> so we can try to fix the problem.
       </p>
 
       <h2>Changes</h2>

@@ -1,6 +1,7 @@
 import { runtimeKeys } from "./integrations";
 import { builtinCompanionReply, rewriteSelfAddress, sorayaSystemPrompt } from "./companion";
 import { nationalityById, shadeById, shapeById, toneById, type CompanionProfile } from "./companion-catalog";
+import { safetyReply } from "./safety";
 import { languagePromptRule, type LanguageId } from "./languages";
 import type { ChatMessage, Task, Vibe } from "./types";
 
@@ -201,6 +202,9 @@ function companionPrompt(input: CompanionInput) {
 export async function generateCompanionReply(
   input: CompanionInput,
 ): Promise<{ text: string; source: ReplySource }> {
+  // Crisis and "are you real?" messages always get fixed safety text, never a model reply.
+  const safe = safetyReply({ message: input.message, companionName: input.companion?.name, language: input.language });
+  if (safe) return { text: safe, source: "builtin" };
   const providers = await configuredProviders();
   if (!providers.length) return { text: builtinText(input), source: "builtin" };
   const clean = (text: string) => rewriteSelfAddress(text, input.name, input.companion?.name);
@@ -318,6 +322,11 @@ async function* streamWords(text: string): AsyncGenerator<string> {
 export async function* streamCompanionReply(
   input: CompanionInput,
 ): AsyncGenerator<string, { text: string; source: ReplySource }> {
+  const safe = safetyReply({ message: input.message, companionName: input.companion?.name, language: input.language });
+  if (safe) {
+    yield safe;
+    return { text: safe, source: "builtin" };
+  }
   const providers = await configuredProviders();
   if (!providers.length) {
     const text = builtinText(input);

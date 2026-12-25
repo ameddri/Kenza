@@ -2,10 +2,11 @@
 // before Soraya Club takes payments. Business details come from src/lib/legal.ts.
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LegalPage } from "@/components/LegalPage";
-import { SUPPORT_EMAIL } from "@/lib/legal";
+import { Contact, LegalPage } from "@/components/LegalPage";
 
 export const metadata: Metadata = { title: "Refund Policy · Soraya Club" };
+
+export const dynamic = "force-dynamic";
 
 export default function RefundsPage() {
   return (
@@ -18,7 +19,7 @@ export default function RefundsPage() {
 
       <h2>Cancelling</h2>
       <p>
-        Cancel from your <Link href="/profile">profile</Link> with &quot;Manage or cancel subscription&quot;. Your plan stops renewing and you
+        Cancel on your <Link href="/account">account page</Link>, also reachable from your profile with &quot;Manage or cancel plan&quot;. Your plan stops renewing and you
         keep access until the end of the month you already paid for. We don&apos;t charge cancellation fees.
       </p>
 
@@ -33,7 +34,7 @@ export default function RefundsPage() {
 
       <h2>How to ask</h2>
       <p>
-        Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> from the address on your account, with the date and amount of the
+        Email <Contact /> from the address on your account, with the date and amount of the
         charge. We reply within 3 business days. Approved refunds go back to the card you paid with, and banks usually show them within 5 to 10 business days.
       </p>
       <p>Your receipts are in your profile under Receipts.</p>

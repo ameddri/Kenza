@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import { AgeConfirm } from "@/components/AgeConfirm";
+import { AiNotice, SiteFooter } from "@/components/SiteFooter";
 import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/client";
 import type { PublicUser } from "@/lib/types";
@@ -109,7 +110,8 @@ function JoinForm() {
           </p>
         )}
         <p className="gold" style={{ marginTop: 0 }}>{priceLine}</p>
-        <p className="muted">Your card is saved at checkout. Billing starts after 5 days unless you cancel.</p>
+        <p className="muted">Your card is saved at checkout. Billing starts after 5 days and repeats monthly unless you cancel on your account page.</p>
+        <AiNotice />
         <p className="muted">Soraya Club is for adults 18 and older. Conversation stays romantic, tasteful, and never explicit.</p>
         {!stripeReady && (
           <p className="muted">Trial checkout opens once payment is connected. Until then, leave your email on the waitlist.</p>
@@ -142,13 +144,10 @@ function JoinForm() {
         )}
         {error && !stripeReady && <p style={{ color: "var(--danger)" }}>{error}</p>}
         {error && stripeReady && user && <p style={{ color: "var(--danger)" }}>{error}</p>}
+        <p className="muted" style={{ fontSize: 14 }}>By starting, you agree to the <Link href="/terms" className="gold">Terms</Link>, <Link href="/privacy" className="gold">Privacy</Link>, and <Link href="/refunds" className="gold">Refunds</Link> pages.</p>
         <p className="muted">Already a member? <Link href="/login" className="gold">Sign in</Link></p>
-        <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>
-          By starting a trial you agree to the <Link href="/terms" className="gold">Terms</Link> and{" "}
-          <Link href="/refunds" className="gold">Refund Policy</Link>, and confirm you have read the{" "}
-          <Link href="/privacy" className="gold">Privacy Policy</Link>.
-        </p>
       </div>
+      <SiteFooter />
     </div>
   );
 }

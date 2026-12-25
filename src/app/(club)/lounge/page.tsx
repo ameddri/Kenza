@@ -759,10 +759,11 @@ export default function LoungePage() {
 
       <div className="lounge-toolbar">
         <div>
-          <p className="gold" style={{ margin: 0, letterSpacing: "0.16em", fontSize: 12 }}>COMPANION LOUNGE</p>
+          <p className="gold" style={{ margin: 0, letterSpacing: "0.16em", fontSize: 12 }}>AI COMPANION LOUNGE</p>
           <h1 className="serif" style={{ margin: "4px 0 0", fontSize: "clamp(30px, 5vw, 44px)" }}>
             Video call with {companion.name}
           </h1>
+          <p className="muted" style={{ margin: "4px 0 0", fontSize: 14 }}>{companion.name} is an AI character, not a real person.</p>
         </div>
         <label className="language-select">
           <span className="muted">Language</span>

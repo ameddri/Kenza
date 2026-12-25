@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { SiteFooter } from "./SiteFooter";
 import { Avatar } from "./Avatar";
 import { api } from "@/lib/client";
 import type { PublicUser } from "@/lib/types";
@@ -57,7 +58,7 @@ export function ClubShell({ children }: { children: React.ReactNode }) {
             <div className="serif club-brand-name">Soraya Club</div>
             <div className="muted club-brand-sub">
               {daysLeft === null
-                ? "Private members"
+                ? "AI companions"
                 : daysLeft === 0
                   ? "Free trial · last day"
                   : `Free trial · ${daysLeft} day${daysLeft === 1 ? "" : "s"} left`}
@@ -73,6 +74,7 @@ export function ClubShell({ children }: { children: React.ReactNode }) {
         </nav>
       </header>
       <main className="club-main fade-up">{children}</main>
+      <SiteFooter />
     </div>
   );
 }
