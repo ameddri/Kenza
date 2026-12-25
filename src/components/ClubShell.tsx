@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Avatar } from "./Avatar";
 import { api } from "@/lib/client";
 import type { PublicUser } from "@/lib/types";
-import { hasClubAccess } from "@/lib/types";
+import { hasClubAccess, trialDaysLeft } from "@/lib/types";
 
 const LINKS = [
   { href: "/lounge", label: "Lounge" },
@@ -45,7 +45,8 @@ export function ClubShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const links = user.role === "founder" ? [...LINKS, { href: "/founder", label: "API Keys" }] : LINKS;
+  const links = user.role === "founder" ? [...LINKS, { href: "/founder", label: "Founder" }] : LINKS;
+  const daysLeft = user.subscriptionStatus === "trialing" ? trialDaysLeft(user.trialEndsAt) : null;
 
   return (
     <div className="club-frame">
@@ -54,10 +55,16 @@ export function ClubShell({ children }: { children: React.ReactNode }) {
           <Avatar size={40} />
           <div>
             <div className="serif club-brand-name">Soraya Club</div>
-            <div className="muted club-brand-sub">Private members</div>
+            <div className="muted club-brand-sub">
+              {daysLeft === null
+                ? "Private members"
+                : daysLeft === 0
+                  ? "Free trial · last day"
+                  : `Free trial · ${daysLeft} day${daysLeft === 1 ? "" : "s"} left`}
+            </div>
           </div>
         </Link>
-        <nav className="top-nav" aria-label="Club">
+        <nav className={`top-nav ${links.length > 5 ? "many" : ""}`} aria-label="Club">
           {links.map((link) => (
             <Link key={link.href} href={link.href} className={`top-pill ${pathname === link.href ? "active" : ""}`}>
               {link.label}

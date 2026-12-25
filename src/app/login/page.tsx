@@ -99,6 +99,9 @@ function LoginForm() {
           <input className="field" type="password" required autoComplete="current-password" placeholder={founderHint ? "Founder password or key" : "Password"} value={password} onChange={(e) => setPassword(e.target.value)} />
           {error && <p style={{ color: "var(--danger)", margin: 0 }}>{error}</p>}
           <button className="btn btn-gold" disabled={busy} type="submit">{busy ? "Opening…" : "Sign in"}</button>
+          {!founderHint && (
+            <Link href="/forgot" className="gold" style={{ fontSize: 14, justifySelf: "start" }}>Forgot your password?</Link>
+          )}
         </form>
         {!founderHint && (
           <p className="muted" style={{ marginBottom: 0, fontSize: 13 }}>

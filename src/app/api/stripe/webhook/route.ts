@@ -2,7 +2,7 @@ import { grantMembership, syncSubscriptionAccess } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { error, json } from "@/lib/http";
 import { subscriptionAllowsAccess } from "@/lib/membership";
-import { getStripe } from "@/lib/stripe";
+import { billingDatesOf, getStripe } from "@/lib/stripe";
 import type { Tier } from "@/lib/types";
 
 function tierFrom(value: string | undefined): Tier {
@@ -29,15 +29,18 @@ export async function POST(request: Request) {
     const tier = tierFrom(session.metadata?.tier);
     const subscriptionId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
     let subscriptionStatus: string | null = null;
+    let billing = null;
     if (subscriptionId) {
       const subscription = await stripe.subscriptions.retrieve(subscriptionId);
       subscriptionStatus = subscription.status;
+      billing = billingDatesOf(subscription);
     }
     if (userId && session.status === "complete" && subscriptionAllowsAccess(subscriptionStatus)) {
       await grantMembership(userId, tier, {
         customerId: typeof session.customer === "string" ? session.customer : null,
         subscriptionId: subscriptionId ?? null,
         subscriptionStatus,
+        billing,
       });
       await sql(
         `insert into checkout_sessions (id, user_id, tier, status) values ($1,$2,$3,'complete')
@@ -57,6 +60,7 @@ export async function POST(request: Request) {
       tier: subscription.metadata?.tier === "inner" || subscription.metadata?.tier === "founding"
         ? subscription.metadata.tier
         : null,
+      billing: billingDatesOf(subscription),
     });
   }
 
@@ -67,6 +71,7 @@ export async function POST(request: Request) {
       customerId: typeof subscription.customer === "string" ? subscription.customer : null,
       status: subscription.status || "canceled",
       userId: subscription.metadata?.userId ?? null,
+      billing: { trialEndsAt: null, currentPeriodEnd: null, cancelAtPeriodEnd: false },
     });
   }
 

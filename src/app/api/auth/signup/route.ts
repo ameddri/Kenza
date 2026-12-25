@@ -1,6 +1,7 @@
 import { AGE_CONFIRM_ERROR, ageConfirmed } from "@/lib/age";
 import { applySessionCookie, createSession, createUser, findUserByEmail, isFounderEmail } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { sendVerificationEmail } from "@/lib/account-mail";
 import { error, rateLimit, readJson, clientKey } from "@/lib/http";
 import { cleanEmail, cleanName, cleanPassword } from "@/lib/validate";
 import { NextResponse } from "next/server";
@@ -18,6 +19,8 @@ export async function POST(request: Request) {
   if (await findUserByEmail(email)) return error("That email already has a seat. Sign in instead.");
   const user = await createUser({ email, password, name });
   await sql("update users set age_confirmed_at = now() where id = $1", [user.id]);
+  // A slow or missing mail provider must never block joining.
+  void sendVerificationEmail(request, user).catch(() => undefined);
   const token = await createSession(user.id);
   const response = NextResponse.json({ user }, { headers: { "cache-control": "private, no-store" } });
   applySessionCookie(response, token);

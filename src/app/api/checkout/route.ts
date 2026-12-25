@@ -3,7 +3,8 @@ import { requireUser } from "@/lib/auth";
 import { foundingStats } from "@/lib/club";
 import { sql, sqlOne } from "@/lib/db";
 import { error, json, readJson } from "@/lib/http";
-import { TRIAL_DAYS } from "@/lib/membership";
+import { subscriptionAllowsAccess, TRIAL_DAYS } from "@/lib/membership";
+import { siteOrigin } from "@/lib/mailer";
 import { amountFor, getStripe, priceIdFor, stripeConfigured } from "@/lib/stripe";
 
 export async function POST(request: Request) {
@@ -29,17 +30,34 @@ export async function POST(request: Request) {
 
   const stripe = getStripe();
   if (!stripe) return error("Checkout is unavailable", 503);
-  const origin = new URL(request.url).origin;
+  const billingRow = await sqlOne<{
+    stripe_customer_id: string | null;
+    stripe_subscription_id: string | null;
+    stripe_subscription_status: string | null;
+  }>(
+    "select stripe_customer_id, stripe_subscription_id, stripe_subscription_status from users where id = $1",
+    [user.id],
+  );
+  if (subscriptionAllowsAccess(billingRow?.stripe_subscription_status)) {
+    return error("You already have a membership. Manage it from your profile.", 409);
+  }
+  // The free trial is for a member's first subscription only.
+  const firstSubscription = !billingRow?.stripe_subscription_id;
+  const origin = siteOrigin(request);
   const priceId = priceIdFor(tier);
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
-    customer_email: user.email,
+    ...(billingRow?.stripe_customer_id
+      ? { customer: billingRow.stripe_customer_id }
+      : { customer_email: user.email }),
+    client_reference_id: user.id,
     success_url: `${origin}/welcome?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin}/join?tier=${tier}`,
+    cancel_url: `${origin}/join?tier=${tier}&canceled=1`,
     payment_method_collection: "always",
+    allow_promotion_codes: true,
     metadata: { userId: user.id, tier },
     subscription_data: {
-      trial_period_days: TRIAL_DAYS,
+      ...(firstSubscription ? { trial_period_days: TRIAL_DAYS } : {}),
       metadata: { userId: user.id, tier },
     },
     line_items: [
@@ -64,5 +82,5 @@ export async function POST(request: Request) {
      on conflict (id) do nothing`,
     [session.id, user.id, tier],
   );
-  return json({ mode: "stripe", url: session.url });
+  return json({ mode: "stripe", url: session.url, trial: firstSubscription });
 }

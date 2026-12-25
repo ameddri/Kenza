@@ -1322,3 +1322,159 @@ img { max-width: 100%; display: block; }
     animation: parlor-call-alive 2.8s ease-in-out infinite;
   }
 }
+
+/* ---------- Account, billing and auth pages ---------- */
+.auth-shell {
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.auth-card {
+  width: min(460px, 100%);
+  padding: 28px;
+  display: grid;
+  gap: 14px;
+}
+.auth-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.auth-title { font-size: 32px; line-height: 1.05; }
+.auth-form { display: grid; gap: 12px; }
+.auth-foot { margin: 0; }
+.form-error { color: var(--danger); margin: 0; }
+
+.profile-grid {
+  display: grid;
+  gap: 16px;
+  max-width: 1080px;
+  margin: 0 auto;
+}
+.profile-badge {
+  padding: 28px;
+  text-align: center;
+  align-self: start;
+}
+.profile-kicker {
+  letter-spacing: 0.18em;
+  font-size: 12px;
+  margin: 0 0 6px;
+}
+.profile-badge .profile-kicker { margin-top: 14px; }
+.profile-number { font-size: 56px; margin: 6px 0; line-height: 1; }
+.profile-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 20px 0;
+}
+.profile-stat { padding: 16px; }
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.profile-side {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+.profile-panel {
+  padding: 22px;
+  display: grid;
+  gap: 12px;
+}
+.profile-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.profile-email { overflow-wrap: anywhere; text-align: right; }
+.profile-note { margin: 0; font-size: 14px; line-height: 1.5; }
+.trial-countdown {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(212, 180, 131, 0.45);
+  background: rgba(212, 180, 131, 0.08);
+}
+.trial-countdown strong { font-size: 28px; color: var(--gold-soft); line-height: 1; }
+.invoice-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.invoice-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.invoice-meta { font-size: 13px; text-transform: capitalize; }
+.invoice-amount { text-align: right; }
+.invoice-links { grid-column: 1 / -1; display: flex; gap: 14px; font-size: 14px; }
+
+@media (min-width: 960px) {
+  .profile-grid { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 24px; }
+  .profile-badge { position: sticky; top: 110px; }
+}
+
+/* ---------- Landing header + legal footer ---------- */
+.landing-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 20px 0;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+.landing-brand { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.landing-brand span { font-size: 26px; white-space: nowrap; }
+.landing-header-actions { display: flex; gap: 10px; flex: 0 0 auto; }
+.legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  margin-top: 28px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.legal-links a:hover { color: var(--gold); }
+
+@media (max-width: 520px) {
+  .landing-header { padding: 14px 14px 0; gap: 8px; }
+  .landing-brand { gap: 8px; }
+  .landing-brand span { font-size: 21px; }
+  .landing-header-actions { gap: 6px; }
+  .landing-header-actions .btn { padding: 9px 13px; font-size: 14px; }
+  .hide-narrow { display: none; }
+}
+@media (max-width: 360px) {
+  .landing-brand span { display: none; }
+}
+
+/* ---------- Mobile club nav: one row ---------- */
+@media (max-width: 959px) {
+  .top-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 4px;
+  }
+  .top-pill {
+    flex: 1 0 auto;
+    text-align: center;
+    padding: 9px 10px;
+    font-size: 13.5px;
+    letter-spacing: 0.02em;
+    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .top-nav.many .top-pill { flex: 0 0 auto; }
+}
