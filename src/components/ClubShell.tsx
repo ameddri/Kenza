@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { SiteFooter } from "./SiteFooter";
 import { Avatar } from "./Avatar";
 import { api } from "@/lib/client";
 import type { PublicUser } from "@/lib/types";
@@ -54,7 +55,7 @@ export function ClubShell({ children }: { children: React.ReactNode }) {
           <Avatar size={40} />
           <div>
             <div className="serif club-brand-name">Soraya Club</div>
-            <div className="muted club-brand-sub">Private members</div>
+            <div className="muted club-brand-sub">AI companions</div>
           </div>
         </Link>
         <nav className="top-nav" aria-label="Club">
@@ -66,6 +67,7 @@ export function ClubShell({ children }: { children: React.ReactNode }) {
         </nav>
       </header>
       <main className="club-main fade-up">{children}</main>
+      <SiteFooter />
     </div>
   );
 }

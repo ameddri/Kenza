@@ -52,6 +52,9 @@ export default function ProfilePage() {
                 ? "Active"
                 : "Awaiting membership"}
         </p>
+        {user.role !== "founder" && (
+          <button className="btn btn-ghost" onClick={() => router.push("/account")} style={{ marginRight: 8 }}>Manage or cancel plan</button>
+        )}
         <button className="btn btn-ghost" onClick={() => router.push("/design")} style={{ marginRight: 8 }}>Design Your Companion</button>
         {user.role === "founder" && (
           <button className="btn btn-ghost" onClick={() => router.push("/founder")} style={{ marginRight: 8 }}>API Keys</button>

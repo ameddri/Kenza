@@ -1,6 +1,7 @@
 import { aiProvider, runtimeKeys } from "./integrations";
 import { builtinCompanionReply, rewriteSelfAddress, sorayaSystemPrompt } from "./companion";
 import { nationalityById, shadeById, shapeById, toneById, type CompanionProfile } from "./companion-catalog";
+import { safetyReply } from "./safety";
 import { languagePromptRule, type LanguageId } from "./languages";
 import type { ChatMessage, Task, Vibe } from "./types";
 
@@ -86,6 +87,8 @@ export async function generateCompanionReply(input: {
   language?: LanguageId;
   deskNote?: string;
 }): Promise<{ text: string; source: "live" | "builtin" }> {
+  const safe = safetyReply({ message: input.message, companionName: input.companion?.name, language: input.language });
+  if (safe) return { text: safe, source: "builtin" };
   const keys = await runtimeKeys();
   const provider = await aiProvider();
   const language = input.language ?? "auto";
@@ -283,6 +286,11 @@ export async function* streamCompanionReply(input: {
   language?: LanguageId;
   deskNote?: string;
 }): AsyncGenerator<string, { text: string; source: "live" | "builtin" }> {
+  const safe = safetyReply({ message: input.message, companionName: input.companion?.name, language: input.language });
+  if (safe) {
+    yield safe;
+    return { text: safe, source: "builtin" };
+  }
   const keys = await runtimeKeys();
   const provider = await aiProvider();
   const language = input.language ?? "auto";

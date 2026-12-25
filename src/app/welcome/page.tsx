@@ -42,7 +42,7 @@ function WelcomeInner() {
           <p className="muted">
             {user.name}, you are {tierLabel(user.tier)} {formatMemberNumber(user.memberNumber)}.
             {user.subscriptionStatus === "trialing"
-              ? " Your 5-day free trial is open, and billing starts after 5 days unless you cancel."
+              ? " Your 5-day free trial is open, and billing starts after 5 days unless you cancel. You can cancel any time under You, then Manage or cancel plan."
               : " Soraya saved you a seat in the lounge."}
           </p>
         )}
