@@ -27,3 +27,23 @@ export function subscriptionStatusOf(
 }
 
 export { stripeConfigured };
+
+function isoFromUnix(seconds: number | null | undefined): string | null {
+  if (!seconds) return null;
+  return new Date(seconds * 1000).toISOString();
+}
+
+/** Reads trial end, renewal date and cancellation flag from a subscription object. */
+export function billingDatesOf(subscription: Stripe.Subscription) {
+  const itemEnds = (subscription.items?.data ?? [])
+    .map((item) => item.current_period_end)
+    .filter((value): value is number => typeof value === "number");
+  // Older API versions kept current_period_end on the subscription itself.
+  const legacyEnd = (subscription as unknown as { current_period_end?: number }).current_period_end;
+  const periodEnd = itemEnds.length ? Math.min(...itemEnds) : legacyEnd ?? null;
+  return {
+    trialEndsAt: subscription.status === "trialing" ? isoFromUnix(subscription.trial_end) : null,
+    currentPeriodEnd: isoFromUnix(periodEnd),
+    cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end || subscription.cancel_at),
+  };
+}

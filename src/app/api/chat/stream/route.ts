@@ -11,33 +11,12 @@ import { isLanguageId } from "@/lib/languages";
 import { newId } from "@/lib/crypto";
 import { sql } from "@/lib/db";
 import { error, rateLimit, readJson } from "@/lib/http";
+import { mapMessages, parseRoom } from "@/lib/chat-rooms";
 import type { ChatMessage, Vibe } from "@/lib/types";
 import { NextResponse } from "next/server";
 
 const VIBES = new Set(["warm", "playful", "deep", "hype"]);
 
-function mapMessages(rows: {
-  id: string;
-  sender: string;
-  content: string;
-  vibe: Vibe;
-  created_at: string;
-  card_kind?: string | null;
-  card_ref?: string | null;
-  card_title?: string | null;
-}[]): ChatMessage[] {
-  return rows.map((row) => ({
-    id: row.id,
-    sender: row.sender === "member" ? "member" : "soraya",
-    content: row.content,
-    vibe: row.vibe,
-    createdAt: String(row.created_at),
-    card:
-      (row.card_kind === "task" || row.card_kind === "file") && row.card_ref && row.card_title
-        ? { kind: row.card_kind, id: row.card_ref, title: row.card_title }
-        : undefined,
-  }));
-}
 
 function sse(event: string, data: unknown) {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -59,6 +38,7 @@ export async function POST(request: Request) {
   if (!rateLimit(`chat:${user.id}`, 30, 60_000)) return error(`Give ${companion.name} a breath`, 429);
   const content = typeof body?.content === "string" ? body.content.trim() : "";
   if (!content || content.length > 2000) return error("Write a shorter message");
+  const room = parseRoom(body?.room);
 
   let vibe = companion.vibe;
   if (typeof body?.vibe === "string" && VIBES.has(body.vibe)) vibe = body.vibe as Vibe;
@@ -78,8 +58,8 @@ export async function POST(request: Request) {
     card_title: string | null;
   }>(
     `select id, sender, content, vibe, created_at, card_kind, card_ref, card_title from chat_messages
-     where user_id = $1 and companion_id = $2 order by created_at desc limit 24`,
-    [user.id, companion.id],
+     where user_id = $1 and companion_id = $2 and room = $3 order by created_at desc limit 24`,
+    [user.id, companion.id, room],
   );
   const history = mapMessages(historyRows.reverse());
   const deskAction = detectDeskAction(content);
@@ -118,8 +98,8 @@ export async function POST(request: Request) {
       };
       try {
         await sql(
-          `insert into chat_messages (id, user_id, companion_id, sender, content, vibe) values ($1,$2,$3,'member',$4,$5)`,
-          [memberId, user.id, companion.id, content, vibe],
+          `insert into chat_messages (id, user_id, companion_id, sender, content, vibe, room) values ($1,$2,$3,'member',$4,$5,$6)`,
+          [memberId, user.id, companion.id, content, vibe, room],
         );
         send("ready", { ok: true });
         send("member", { id: memberId, sender: "member", content, vibe });
@@ -144,10 +124,12 @@ export async function POST(request: Request) {
         });
 
         let reply = "";
+        let source: string = "live";
         while (true) {
           const next = await iterator.next();
           if (next.done) {
             reply = next.value?.text?.trim() || reply.trim();
+            source = next.value?.source ?? source;
             break;
           }
           if (next.value) {
@@ -155,17 +137,22 @@ export async function POST(request: Request) {
             send("token", { text: next.value });
           }
         }
-        if (!reply.trim()) reply = "I'm here. Say that again and I'll stay with you.";
+        if (!reply.trim()) {
+          reply = `${companion.name} lost the connection for a moment. Send that again and she'll pick it right up.`;
+          source = "unavailable";
+        }
 
-        await sql(
-          `insert into chat_messages (id, user_id, companion_id, sender, content, vibe) values ($1,$2,$3,'soraya',$4,$5)`,
-          [sorayaId, user.id, companion.id, reply.slice(0, 4000), vibe],
-        );
+        if (source !== "unavailable") {
+          await sql(
+            `insert into chat_messages (id, user_id, companion_id, sender, content, vibe, room) values ($1,$2,$3,'soraya',$4,$5,$6)`,
+            [sorayaId, user.id, companion.id, reply.slice(0, 4000), vibe, room],
+          );
+        }
         if (card && cardId) {
           await sql(
-            `insert into chat_messages (id, user_id, companion_id, sender, content, vibe, card_kind, card_ref, card_title)
-             values ($1,$2,$3,'soraya',$4,$5,$6,$7,$8)`,
-            [cardId, user.id, companion.id, cardText, vibe, card.kind, card.id, card.title],
+            `insert into chat_messages (id, user_id, companion_id, sender, content, vibe, card_kind, card_ref, card_title, room)
+             values ($1,$2,$3,'soraya',$4,$5,$6,$7,$8,$9)`,
+            [cardId, user.id, companion.id, cardText, vibe, card.kind, card.id, card.title, room],
           );
           send("card", { id: cardId, sender: "soraya", content: cardText, vibe, card });
         }
@@ -177,6 +164,8 @@ export async function POST(request: Request) {
           language,
           companionId: companion.id,
           companionName: companion.name,
+          source,
+          room,
         });
       } catch (err) {
         send("error", { error: err instanceof Error ? err.message : "Message did not send" });

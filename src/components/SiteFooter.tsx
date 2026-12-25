@@ -19,6 +19,7 @@ export function SiteFooter() {
         <Link href="/terms">Terms</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/refunds">Refunds</Link>
+        <Link href="/support">Support</Link>
         <Link href="/account">Cancel membership</Link>
       </nav>
     </footer>

@@ -63,7 +63,7 @@ async function elevenLabsSpeech(
     },
     body: JSON.stringify({
       text,
-      model_id: "eleven_multilingual_v2",
+      model_id: process.env.ELEVENLABS_MODEL_ID?.trim() || "eleven_multilingual_v2",
       voice_settings: {
         stability: 0.42,
         similarity_boost: 0.78,
@@ -71,6 +71,7 @@ async function elevenLabsSpeech(
         use_speaker_boost: true,
       },
     }),
+    signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) {
     return { ok: false, reason: providerFailure("ElevenLabs", response.status, await readErrorDetail(response)) };
@@ -103,6 +104,7 @@ async function openAiSpeech(
       "content-type": "application/json",
     },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) {
     return { ok: false, reason: providerFailure("OpenAI", response.status, await readErrorDetail(response)) };

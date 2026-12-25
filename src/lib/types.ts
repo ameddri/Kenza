@@ -19,6 +19,11 @@ export type PublicUser = {
   vibe: Vibe;
   isSample: boolean;
   subscriptionStatus: string | null;
+  emailVerified: boolean;
+  trialEndsAt: string | null;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  hasBillingAccount: boolean;
 };
 
 export type ChatMessage = {
@@ -125,4 +130,12 @@ export function tierLabel(tier: string): string {
 export function formatMemberNumber(n: number | null): string {
   if (!n) return "—";
   return `#${String(n).padStart(3, "0")}`;
+}
+
+/** Whole days left before a trial ends (0 on the last day, null when there is no trial). */
+export function trialDaysLeft(trialEndsAt: string | null | undefined, now = Date.now()): number | null {
+  if (!trialEndsAt) return null;
+  const end = new Date(trialEndsAt).getTime();
+  if (Number.isNaN(end)) return null;
+  return Math.max(0, Math.ceil((end - now) / 86_400_000));
 }

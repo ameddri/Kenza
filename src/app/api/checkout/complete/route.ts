@@ -2,7 +2,8 @@ import { grantMembership, requireUser } from "@/lib/auth";
 import { sql, sqlOne } from "@/lib/db";
 import { error, json } from "@/lib/http";
 import { subscriptionAllowsAccess } from "@/lib/membership";
-import { getStripe, subscriptionStatusOf } from "@/lib/stripe";
+import { billingDatesOf, getStripe } from "@/lib/stripe";
+import type Stripe from "stripe";
 
 export async function GET(request: Request) {
   const user = await requireUser();
@@ -21,15 +22,14 @@ export async function GET(request: Request) {
   const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ["subscription"] });
   if (session.metadata?.userId !== user.id) return error("This checkout belongs to another member", 403);
 
-  let subscriptionStatus = subscriptionStatusOf(session.subscription);
   const subscriptionId =
     typeof session.subscription === "string"
       ? session.subscription
       : session.subscription?.id ?? null;
-  if (!subscriptionStatus && subscriptionId) {
-    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-    subscriptionStatus = subscription.status;
-  }
+  let subscription: Stripe.Subscription | null =
+    session.subscription && typeof session.subscription !== "string" ? session.subscription : null;
+  if (!subscription && subscriptionId) subscription = await stripe.subscriptions.retrieve(subscriptionId);
+  const subscriptionStatus = subscription?.status ?? null;
 
   if (session.status !== "complete" || !subscriptionAllowsAccess(subscriptionStatus)) {
     return error("The trial or payment is not complete yet", 402);
@@ -40,6 +40,7 @@ export async function GET(request: Request) {
     customerId: typeof session.customer === "string" ? session.customer : null,
     subscriptionId,
     subscriptionStatus,
+    billing: subscription ? billingDatesOf(subscription) : null,
   });
   await sql("update checkout_sessions set status = 'complete' where id = $1 and user_id = $2", [sessionId, user.id]);
   return json({ ok: true, tier, subscriptionStatus });

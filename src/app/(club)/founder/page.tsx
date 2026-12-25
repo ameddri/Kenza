@@ -18,6 +18,36 @@ const FIELDS: { name: SecretName; label: string; hint: string }[] = [
   { name: "XAI_API_KEY", label: "xAI API Key", hint: "Optional · Grok conversation" },
 ];
 
+type FounderStats = {
+  totalMembers: number;
+  payingMembers: number;
+  trialingMembers: number;
+  pastDueMembers: number;
+  unsubscribedAccounts: number;
+  foundingMembers: number;
+  innerMembers: number;
+  signupsLast7Days: number;
+  estimatedMrr: number;
+  trialMrrIfAllConvert: number;
+  remainingSpots: number;
+  seatCap: number;
+  waitlistCount: number;
+  waitlist: { email: string; createdAt: string }[];
+  integrations: { stripe: string; ai: string; tts: string; email: string };
+  voiceHint: string | null;
+};
+
+function money(value: number) {
+  return new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
+}
+
+function integrationLabel(kind: string, value: string): { text: string; ok: boolean } {
+  if (kind === "stripe") return { text: value === "connected" ? "Stripe connected" : "Stripe not connected", ok: value === "connected" };
+  if (kind === "ai") return { text: value === "builtin" ? "AI: built-in replies" : `AI: ${value}`, ok: value !== "builtin" };
+  if (kind === "tts") return { text: value === "browser" ? "Voice: browser" : `Voice: ${value}`, ok: value !== "browser" };
+  return { text: value === "connected" ? "Email connected" : "Email not connected", ok: value === "connected" };
+}
+
 const TEST_LINE = "Hey. It's me. Stay a second. I saved you the quiet seat.";
 
 function statusLabel(status: SecretStatus | undefined): string {
@@ -42,6 +72,9 @@ export default function FounderPage() {
   const [passwordMsg, setPasswordMsg] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [passwordBusy, setPasswordBusy] = useState(false);
+  const [stats, setStats] = useState<FounderStats | null>(null);
+  const [statsError, setStatsError] = useState("");
+  const [showAllWaitlist, setShowAllWaitlist] = useState(false);
 
   async function refresh() {
     const data = await api<{ secrets: Record<SecretName, SecretStatus> }>("/api/founder/secrets");
@@ -50,6 +83,9 @@ export default function FounderPage() {
 
   useEffect(() => {
     refresh().catch((err) => setError(err instanceof Error ? err.message : "API Keys are closed"));
+    api<FounderStats>("/api/founder")
+      .then(setStats)
+      .catch((err) => setStatsError(err instanceof Error ? err.message : "Club numbers are unavailable"));
   }, []);
 
   async function saveKey(name: SecretName) {
@@ -131,8 +167,90 @@ export default function FounderPage() {
   return (
     <div className="keys-page">
       <div>
-        <p className="gold" style={{ letterSpacing: "0.16em", fontSize: 12, margin: 0 }}>FOUNDER SETTINGS</p>
-        <h1 className="serif" style={{ margin: "6px 0", fontSize: "clamp(32px, 6vw, 46px)" }}>Voice & API Keys</h1>
+        <p className="gold" style={{ letterSpacing: "0.16em", fontSize: 12, margin: 0 }}>FOUNDER</p>
+        <h1 className="serif" style={{ margin: "6px 0", fontSize: "clamp(32px, 6vw, 46px)" }}>Founder Dashboard</h1>
+        <p className="muted" style={{ marginTop: 0 }}>Real members only. Sample and demo accounts are left out.</p>
+      </div>
+
+      <section className="card founder-stats" aria-label="Club numbers">
+        {!stats && !statsError && <p className="muted">Counting the room…</p>}
+        {statsError && <p className="form-error">{statsError}</p>}
+        {stats && (
+          <>
+            <div className="stat-grid">
+              <div className="stat-tile highlight">
+                <span className="muted">Estimated monthly revenue</span>
+                <strong className="serif">{money(stats.estimatedMrr)}</strong>
+                <span className="muted stat-sub">Paying members only. Trials add {money(stats.trialMrrIfAllConvert)} if all convert.</span>
+              </div>
+              <div className="stat-tile">
+                <span className="muted">Paying members</span>
+                <strong className="serif">{stats.payingMembers}</strong>
+              </div>
+              <div className="stat-tile">
+                <span className="muted">On free trial</span>
+                <strong className="serif">{stats.trialingMembers}</strong>
+              </div>
+              <div className="stat-tile">
+                <span className="muted">Payment due</span>
+                <strong className="serif">{stats.pastDueMembers}</strong>
+              </div>
+              <div className="stat-tile">
+                <span className="muted">Accounts, no plan yet</span>
+                <strong className="serif">{stats.unsubscribedAccounts}</strong>
+              </div>
+              <div className="stat-tile">
+                <span className="muted">New sign-ups, 7 days</span>
+                <strong className="serif">{stats.signupsLast7Days}</strong>
+              </div>
+              <div className="stat-tile">
+                <span className="muted">Founding · Inner Circle</span>
+                <strong className="serif">{stats.foundingMembers} · {stats.innerMembers}</strong>
+              </div>
+              <div className="stat-tile">
+                <span className="muted">Founding seats left</span>
+                <strong className="serif">{stats.remainingSpots} / {stats.seatCap}</strong>
+              </div>
+              <div className="stat-tile">
+                <span className="muted">Waitlist</span>
+                <strong className="serif">{stats.waitlistCount}</strong>
+              </div>
+            </div>
+            <div className="integration-chips">
+              {(["stripe", "ai", "tts", "email"] as const).map((kind) => {
+                const item = integrationLabel(kind, stats.integrations[kind]);
+                return (
+                  <span key={kind} className={`integration-chip ${item.ok ? "ok" : ""}`}>{item.text}</span>
+                );
+              })}
+            </div>
+            {stats.voiceHint && <p className="muted" style={{ margin: 0 }}>{stats.voiceHint}</p>}
+            <div>
+              <h2 className="serif" style={{ margin: "4px 0 8px" }}>Latest waitlist</h2>
+              {stats.waitlist.length === 0 ? (
+                <p className="muted" style={{ margin: 0 }}>No one on the waitlist yet.</p>
+              ) : (
+                <ul className="waitlist-list">
+                  {(showAllWaitlist ? stats.waitlist : stats.waitlist.slice(0, 8)).map((row) => (
+                    <li key={row.email}>
+                      <span className="waitlist-email">{row.email}</span>
+                      <span className="muted">{new Date(row.createdAt).toLocaleDateString()}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {stats.waitlist.length > 8 && (
+                <button type="button" className="chip" onClick={() => setShowAllWaitlist((value) => !value)}>
+                  {showAllWaitlist ? "Show fewer" : `Show all ${stats.waitlist.length}`}
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </section>
+
+      <div>
+        <h2 className="serif" style={{ margin: "6px 0" }}>Voice &amp; API keys</h2>
         <p className="muted" style={{ marginTop: 0 }}>Paste a key, save it, and the lounge picks it up immediately. Raw keys never leave the server.</p>
       </div>
 

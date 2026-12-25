@@ -27,7 +27,18 @@ type UserRow = {
   is_sample: boolean;
   stripe_subscription_id: string | null;
   stripe_subscription_status: string | null;
+  stripe_customer_id?: string | null;
+  email_verified_at?: string | Date | null;
+  trial_ends_at?: string | Date | null;
+  current_period_end?: string | Date | null;
+  cancel_at_period_end?: boolean | null;
 };
+
+function isoOrNull(value: string | Date | null | undefined): string | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
 
 export function toPublicUser(row: UserRow): PublicUser {
   return {
@@ -42,6 +53,11 @@ export function toPublicUser(row: UserRow): PublicUser {
     vibe: row.vibe,
     isSample: row.is_sample,
     subscriptionStatus: row.stripe_subscription_status,
+    emailVerified: Boolean(row.email_verified_at) || row.role === "founder",
+    trialEndsAt: isoOrNull(row.trial_ends_at),
+    currentPeriodEnd: isoOrNull(row.current_period_end),
+    cancelAtPeriodEnd: Boolean(row.cancel_at_period_end),
+    hasBillingAccount: Boolean(row.stripe_customer_id),
   };
 }
 
@@ -89,6 +105,8 @@ export async function createUser(input: {
 export function isFounderEmail(email: string): boolean {
   return email === FOUNDER_EMAIL || email === LEGACY_FOUNDER_EMAIL;
 }
+
+export type { UserRow };
 
 export async function findUserByEmail(email: string): Promise<UserRow | null> {
   await ensureDb();
@@ -228,6 +246,7 @@ export async function grantMembership(
     customerId?: string | null;
     subscriptionId?: string | null;
     subscriptionStatus?: string | null;
+    billing?: BillingDates | null;
   },
 ) {
   if (tier !== "founding" && tier !== "inner") return;
@@ -243,6 +262,24 @@ export async function grantMembership(
      where id = $5`,
     [tier, input?.customerId ?? null, input?.subscriptionId ?? null, status, userId],
   );
+  if (input?.billing) await saveBillingDates(userId, input.billing);
+}
+
+export type BillingDates = {
+  trialEndsAt: string | null;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+};
+
+export async function saveBillingDates(userId: string, billing: BillingDates) {
+  await sql(
+    `update users
+     set trial_ends_at = $1,
+         current_period_end = $2,
+         cancel_at_period_end = $3
+     where id = $4`,
+    [billing.trialEndsAt, billing.currentPeriodEnd, billing.cancelAtPeriodEnd, userId],
+  );
 }
 
 export async function syncSubscriptionAccess(input: {
@@ -251,6 +288,7 @@ export async function syncSubscriptionAccess(input: {
   status: string;
   userId?: string | null;
   tier?: Tier | null;
+  billing?: BillingDates | null;
 }) {
   const row = input.userId
     ? await sqlOne<{ id: string; role: string }>("select id, role from users where id = $1", [input.userId])
@@ -259,6 +297,7 @@ export async function syncSubscriptionAccess(input: {
         [input.subscriptionId],
       );
   if (!row || row.role === "founder") return;
+  if (input.billing) await saveBillingDates(row.id, input.billing);
   if (subscriptionAllowsAccess(input.status)) {
     const tier = input.tier === "inner" || input.tier === "founding" ? input.tier : null;
     if (tier) {
@@ -266,6 +305,7 @@ export async function syncSubscriptionAccess(input: {
         customerId: input.customerId,
         subscriptionId: input.subscriptionId,
         subscriptionStatus: input.status,
+        billing: input.billing,
       });
       return;
     }

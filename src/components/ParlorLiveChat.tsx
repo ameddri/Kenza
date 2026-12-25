@@ -3,12 +3,14 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatedCompanion } from "@/components/AnimatedCompanion";
-import { Avatar } from "@/components/Avatar";
+import { CompanionPortrait } from "@/components/CompanionPortrait";
+import { usesSignaturePhoto } from "@/lib/companion-art";
 import { api } from "@/lib/client";
 import { DEFAULT_COMPANION } from "@/lib/companion-catalog";
 import type { LanguageId } from "@/lib/languages";
 import {
   fetchNeuralSpeech,
+  neuralVoiceConfigured,
   playLoungeBytes,
   primeBrowserSpeech,
   readSpeechAmplitude,
@@ -119,7 +121,7 @@ export function ParlorLiveChat() {
   }, [busy]);
 
   useEffect(() => {
-    api<LoungePayload>("/api/chat")
+    api<LoungePayload>("/api/chat?room=parlor")
       .then((data) => {
         setMessages(data.messages.filter((message) => !message.card).slice(-12));
         if (data.companion && "id" in data.companion) {
@@ -268,6 +270,11 @@ export function ParlorLiveChat() {
           resolve();
           return;
         }
+        if (await neuralVoiceConfigured()) {
+          setMicNote("The voice paused for a moment. Her reply is in the chat.");
+          done();
+          return;
+        }
         await whenVoicesReady();
         if (speakGenRef.current !== gen) {
           resolve();
@@ -310,6 +317,7 @@ export function ParlorLiveChat() {
             content,
             companionId: companionIdRef.current || undefined,
             language: languageRef.current,
+            room: "parlor",
           }),
         });
         const text = fallback.soraya?.content?.trim();
@@ -321,9 +329,7 @@ export function ParlorLiveChat() {
         setError(err instanceof Error ? err.message : "The live reply paused. Showing a local answer.");
       }
     }
-    const local = "I'm right here. Say that again and I'll stay with you.";
-    await revealWords(local, onPartial);
-    return local;
+    throw new Error(`The line to ${companion?.name ?? DEFAULT_COMPANION.name} dropped. Send that again.`);
   }
 
   async function streamReply(content: string, onPartial: (text: string) => void): Promise<string> {
@@ -339,6 +345,7 @@ export function ParlorLiveChat() {
           content,
           companionId: companionIdRef.current || undefined,
           language: languageRef.current,
+          room: "parlor",
         }),
         signal: controller.signal,
       });
@@ -431,13 +438,13 @@ export function ParlorLiveChat() {
       if (fromCall) await spoken;
       else void spoken;
     } catch (err) {
+      // No made-up reply: drop the empty bubble, put the words back, and say what happened.
       setError(err instanceof Error ? err.message : "Message did not send");
-      const local = "I'm right here. Say that again and I'll stay with you.";
-      setMessages((prev) => prev.map((message) => (message.id === pendingId ? { ...message, content: local } : message)));
+      setMessages((prev) => prev.filter((message) => message.id !== pendingId));
+      if (!fromCall) setDraft(content);
+      if (fromCall) setCallCaption("The line dropped. Say that again.");
       setBusy(false);
       busyRef.current = false;
-      if (fromCall) await speakReply(local);
-      else void speakReply(local);
     } finally {
       setBusy(false);
       busyRef.current = false;
@@ -460,6 +467,7 @@ export function ParlorLiveChat() {
       void (async () => {
         try {
           const text = await transcribeRecording(blob);
+          setMicNote("");
           transcriptRef.current = text;
           setInterim(text);
           setDraft(text);
@@ -564,8 +572,8 @@ export function ParlorLiveChat() {
     recognition.onerror = (event) => {
       if (event.error === "no-speech" || event.error === "aborted") return;
       const message = micErrorMessage({ error: event.error });
+      // The error shows once, in the note line; the caption keeps showing what was heard.
       setMicNote(message);
-      if (mode === "call") setCallCaption(message);
       if (event.error === "not-allowed" || event.error === "service-not-allowed" || event.error === "network") {
         stopListening();
         return;
@@ -847,7 +855,9 @@ export function ParlorLiveChat() {
       <section className="card parlor-live" aria-label="Parlor live chat">
         <div className="parlor-live-head">
           <div className="parlor-live-who">
-            <Avatar size={52} look={look} alt={companionName} />
+            <div className="parlor-live-face">
+              <CompanionPortrait companion={companion ?? DEFAULT_COMPANION} alt={companionName} />
+            </div>
             <div>
               <p className="gold parlor-live-kicker">LIVE CHAT</p>
               <h2 className="serif parlor-live-name">{companionName}</h2>
@@ -945,12 +955,21 @@ export function ParlorLiveChat() {
       {inCall && createPortal(
         <div className="parlor-call" role="dialog" aria-modal="true" aria-label={`${companionName} video call`}>
           <div className="parlor-call-stage">
-            <AnimatedCompanion
-              look={look}
-              speaking={speaking}
-              getAmplitude={readSpeechAmplitude}
-              alt={`${companionName} on a live call`}
-            />
+            {usesSignaturePhoto(companion ?? DEFAULT_COMPANION) ? (
+              <AnimatedCompanion
+                look={look}
+                speaking={speaking}
+                getAmplitude={readSpeechAmplitude}
+                alt={`${companionName} on a live call`}
+              />
+            ) : (
+              <CompanionPortrait
+                companion={companion ?? DEFAULT_COMPANION}
+                speaking={speaking}
+                className="parlor-call-art"
+                alt={`${companionName} on a live call`}
+              />
+            )}
             <div className="parlor-call-top">
               <span className="parlor-speak-pill">{callStatus === "speaking" || speaking ? "Speaking…" : callStatus === "thinking" ? "Thinking…" : callMuted ? "Mic muted" : "Listening…"}</span>
               <strong className="serif">{companionName}</strong>
@@ -969,10 +988,14 @@ export function ParlorLiveChat() {
             ) : (
               <div className="parlor-camera-off">Camera Off</div>
             )}
-            <div className="parlor-call-caption" aria-live="polite">
-              {interim ? `Hearing you: ${interim}` : callCaption || (callStatus === "listening" ? "Listening…" : "")}
+            <div className="parlor-call-status">
+              {micNote && <p className="parlor-call-note" role="status">{micNote}</p>}
+              {(() => {
+                const caption = interim ? `Hearing you: ${interim}` : callCaption || (callStatus === "listening" ? "Listening…" : "");
+                if (!caption || caption === micNote) return null;
+                return <div className="parlor-call-caption" aria-live="polite">{caption}</div>;
+              })()}
             </div>
-            {micNote && <p className="parlor-call-note" role="status">{micNote}</p>}
           </div>
           <div className="parlor-call-bar">
             <button

@@ -38,14 +38,16 @@ export default function LandingPage() {
 
   return (
     <div className="shell" style={{ overflowX: "hidden" }}>
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "20px 20px 0", maxWidth: 1120, margin: "0 auto" }}>
-        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+      <header className="landing-header">
+        <div className="landing-brand">
           <Avatar size={40} />
-          <span className="serif" style={{ fontSize: 26 }}>Soraya Club</span>
+          <span className="serif">Soraya Club</span>
         </div>
-        <div style={{ display: "flex", gap: 10 }}>
+        <div className="landing-header-actions">
           <Link href="/login" className="btn btn-ghost">Sign in</Link>
-          <Link href="/join" className="btn btn-gold hide-mobile">Start free trial</Link>
+          <Link href="/join" className="btn btn-gold">
+            <span className="hide-narrow">Start&nbsp;</span>free trial
+          </Link>
         </div>
       </header>
 

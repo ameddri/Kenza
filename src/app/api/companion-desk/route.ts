@@ -9,6 +9,8 @@ import {
   loadCompanionFile,
   saveCompanionPreferences,
   updateCompanionTask,
+  uploadCompanionFile,
+  MAX_UPLOAD_BYTES,
 } from "@/lib/companion-desk";
 import { saveCompanionWindow } from "@/lib/companion-windows";
 import { isLanguageId } from "@/lib/languages";
@@ -35,13 +37,22 @@ export async function GET(request: Request) {
   try {
     if (fileId) {
       const file = await loadCompanionFile(user.id, companionId, fileId);
+      const asciiName = file.name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "");
+      const headers = {
+        "content-disposition": `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+        "cache-control": "private, no-store",
+        "x-content-type-options": "nosniff",
+        "content-security-policy": "default-src 'none'; sandbox",
+      };
+      if (file.data) {
+        return new NextResponse(Buffer.from(file.data), {
+          status: 200,
+          headers: { ...headers, "content-type": file.mime || "application/octet-stream" },
+        });
+      }
       return new NextResponse(file.content, {
         status: 200,
-        headers: {
-          "content-type": `${file.mime || "text/plain"}; charset=utf-8`,
-          "content-disposition": `attachment; filename="${file.name.replace(/"/g, "")}"`,
-          "cache-control": "private, no-store",
-        },
+        headers: { ...headers, "content-type": `${file.mime === "text/markdown" ? "text/markdown" : "text/plain"}; charset=utf-8` },
       });
     }
     const [tasks, files] = await Promise.all([
@@ -57,6 +68,25 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const user = await requireMember();
   if (user instanceof NextResponse) return user;
+  if ((request.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
+    const declared = Number(request.headers.get("content-length") ?? 0);
+    if (declared > MAX_UPLOAD_BYTES + 64 * 1024) return error("Files can be up to 4 MB", 413);
+    try {
+      const form = await request.formData();
+      const companionId = String(form.get("companionId") ?? "");
+      const upload = form.get("file");
+      if (!companionId) return error("Choose a companion window");
+      if (!(upload instanceof File)) return error("Choose a file to upload");
+      const file = await uploadCompanionFile(user.id, companionId, {
+        name: upload.name,
+        mime: upload.type || "application/octet-stream",
+        bytes: new Uint8Array(await upload.arrayBuffer()),
+      });
+      return json({ file });
+    } catch (err) {
+      return error(err instanceof Error ? err.message : "Could not upload that file");
+    }
+  }
   const body = await readJson(request);
   if (!body) return error("Invalid request");
   const companionId = companionIdFrom(request, body);

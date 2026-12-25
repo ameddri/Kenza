@@ -14,6 +14,7 @@ function JoinForm() {
   const router = useRouter();
   const params = useSearchParams();
   const initialTier = params.get("tier") === "inner" ? "inner" : "founding";
+  const canceled = params.get("canceled") === "1";
   const [tier, setTier] = useState<"founding" | "inner">(initialTier);
   const [user, setUser] = useState<PublicUser | null>(null);
   const [stripeReady, setStripeReady] = useState(false);
@@ -103,6 +104,11 @@ function JoinForm() {
           <button className={`chip ${tier === "founding" ? "active" : ""}`} onClick={() => setTier("founding")}>Founding · $19</button>
           <button className={`chip ${tier === "inner" ? "active" : ""}`} onClick={() => setTier("inner")}>Inner Circle · $29</button>
         </div>
+        {canceled && (
+          <p className="muted" role="status" style={{ marginTop: 0 }}>
+            Checkout was closed before it finished, so nothing was charged and your trial hasn&apos;t started. You can pick up where you left off below.
+          </p>
+        )}
         <p className="gold" style={{ marginTop: 0 }}>{priceLine}</p>
         <p className="muted">Your card is saved at checkout. Billing starts after 5 days and repeats monthly unless you cancel on your account page.</p>
         <AiNotice />

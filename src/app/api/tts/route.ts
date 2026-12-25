@@ -29,6 +29,7 @@ export async function POST(request: Request) {
 
   const audio = await synthesizeSpeech(text, { elevenLabsOnly: founderTest });
   if (!isTtsAudio(audio)) {
+    console.warn(`[tts] ${audio.reason}`);
     return error(founderTest ? audio.reason : "Neural voice is unavailable", 503);
   }
 

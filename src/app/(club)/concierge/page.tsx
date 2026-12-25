@@ -190,8 +190,24 @@ export default function ConciergePage() {
             <button key={m} className={`chip ${mood === m ? "active" : ""}`} onClick={() => { setMood(m); void act({ action: "mood", mood: m, energy }); }}>{m}</button>
           ))}
         </div>
-        <label className="muted">Energy {energy}
-          <input type="range" min={1} max={5} value={energy} onChange={(e) => { const next = Number(e.target.value); setEnergy(next); void act({ action: "mood", mood, energy: next }); }} style={{ width: "100%" }} />
+        <label className="lux-range-label">
+          <span className="muted">Energy</span>
+          <span className="gold lux-range-value">{energy} / 5</span>
+          <input
+            type="range"
+            className="lux-range"
+            min={1}
+            max={5}
+            step={1}
+            value={energy}
+            aria-valuetext={`Energy ${energy} of 5`}
+            style={{ "--fill": `${((energy - 1) / 4) * 100}%` } as React.CSSProperties}
+            onChange={(e) => setEnergy(Number(e.target.value))}
+            // Save once the member lets go, not on every step of the drag.
+            onPointerUp={(e) => void act({ action: "mood", mood, energy: Number(e.currentTarget.value) })}
+            onKeyUp={(e) => void act({ action: "mood", mood, energy: Number(e.currentTarget.value) })}
+          />
+          <span className="lux-range-scale muted" aria-hidden="true"><span>Low</span><span>High</span></span>
         </label>
         <form
           onSubmit={(e) => {

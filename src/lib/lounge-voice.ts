@@ -250,11 +250,49 @@ export async function playLoungeBytes(input: {
   }
 }
 
+let neuralStatus: Promise<boolean> | null = null;
+
+/**
+ * True when the server has a neural voice (ElevenLabs or OpenAI) configured.
+ * When it does, a failed clip must not quietly drop to the robotic browser voice.
+ */
+export function neuralVoiceConfigured(): Promise<boolean> {
+  if (typeof window === "undefined") return Promise.resolve(false);
+  neuralStatus ??= fetch("/api/tts", { credentials: "same-origin" })
+    .then((response) => (response.ok ? response.json() : { neural: false }))
+    .then((data: { neural?: boolean }) => Boolean(data.neural))
+    .catch(() => {
+      neuralStatus = null;
+      return false;
+    });
+  return neuralStatus;
+}
+
+/** Lets a page that already knows the answer (from /api/chat) skip the extra request. */
+export function rememberNeuralVoice(configured: boolean) {
+  neuralStatus = Promise.resolve(configured);
+}
+
+export const NEURAL_VOICE_PAUSED = "The voice is taking a moment. Tap Replay to hear it.";
+
 export async function fetchNeuralSpeech(input: {
   text: string;
   language?: LanguageId | "en";
   test?: boolean;
 }): Promise<{ ok: true; bytes: ArrayBuffer; contentType: string } | { ok: false; reason: string }> {
+  const first = await fetchNeuralSpeechOnce(input).catch(() => ({ ok: false as const, reason: "Neural voice is unavailable", status: 0 }));
+  if (first.ok || input.test) return first;
+  // One quiet retry covers a cold start or a blip; rate limits and missing keys are not retried.
+  if ("status" in first && (first.status === 429 || first.status === 401 || first.status === 403)) return first;
+  await new Promise((resolve) => window.setTimeout(resolve, 450));
+  return fetchNeuralSpeechOnce(input).catch(() => ({ ok: false as const, reason: "Neural voice is unavailable" }));
+}
+
+async function fetchNeuralSpeechOnce(input: {
+  text: string;
+  language?: LanguageId | "en";
+  test?: boolean;
+}): Promise<{ ok: true; bytes: ArrayBuffer; contentType: string } | { ok: false; reason: string; status: number }> {
   const response = await fetch("/api/tts", {
     method: "POST",
     credentials: "same-origin",
@@ -268,7 +306,7 @@ export async function fetchNeuralSpeech(input: {
   const type = response.headers.get("content-type") ?? "";
   if (!response.ok || !type.includes("audio")) {
     const data = (await response.json().catch(() => ({}))) as { error?: string };
-    return { ok: false, reason: data.error || "Neural voice is unavailable" };
+    return { ok: false, reason: data.error || "Neural voice is unavailable", status: response.status };
   }
   return { ok: true, bytes: await response.arrayBuffer(), contentType: type };
 }

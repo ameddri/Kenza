@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { ParlorLiveChat } from "@/components/ParlorLiveChat";
 import { api } from "@/lib/client";
-import { playNeuralSpeech, speakWithBrowser, stopLoungePlayback, unlockLoungeAudio, whenVoicesReady } from "@/lib/lounge-voice";
+import { neuralVoiceConfigured, playNeuralSpeech, speakWithBrowser, stopLoungePlayback, unlockLoungeAudio, whenVoicesReady } from "@/lib/lounge-voice";
 
 type Leader = { rank: number; name: string; xp: number; streak: number; inner: boolean; memberNumber: number | null };
 type TriviaQ = { id: string; category: string; prompt: string; choices: string[] };
@@ -53,6 +53,11 @@ export default function ParlorPage() {
       if (played.ok) return;
     } catch {
       if (speakGen.current !== gen) return;
+    }
+    // A configured neural voice that hiccups stays quiet rather than switching to the robotic browser voice.
+    if (await neuralVoiceConfigured()) {
+      if (speakGen.current === gen) setHostSpeaking(false);
+      return;
     }
     void whenVoicesReady().then(() => {
       if (speakGen.current !== gen) return;
