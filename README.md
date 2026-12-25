@@ -1,1 +1,32 @@
-# Kenza
+# Soraya Club
+
+A private members' club for conversation, laughs, games, and a calmer day.
+
+## Local
+
+```bash
+npm install
+npm run dev
+```
+
+The app uses Postgres when `DATABASE_URL` is set, and a local PGlite database otherwise.
+
+## Membership
+
+New members start a 5-day free trial through Stripe Checkout, then continue at $19/mo for Founding Member or $29/mo for Inner Circle unless they cancel. Membership access opens when the Stripe subscription is `trialing` or `active`. Join, trial checkout, and the waitlist all require an 18+ confirmation.
+
+Until Stripe keys are configured, checkout stays closed and the waitlist remains available.
+
+The companion lounge is a private video-call style conversation. Members can choose a mood and a language, including Auto-detect. Replies stay tasteful and non-explicit. Lounge starter chips send a first line immediately. Parlor games answer with varied host reactions whose warmth follows the joke, the guess, or the score.
+
+When `ELEVENLABS_API_KEY` is set, the lounge speaks with ElevenLabs `eleven_multilingual_v2`. Otherwise `OPENAI_API_KEY` unlocks OpenAI HD speech. Without either key, the lounge uses the best available browser voice. Live companion replies use `XAI_API_KEY`, `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY` when one of those is set.
+
+## Founder
+
+The founder signs in at `/login` or `/login?founder=1` with `founder@soraya.club` or `founder@kenza.club`. Either screen opens the full club and the founder **API Keys** panel.
+
+If no founder password hash is stored yet, the founder entrance shows a one-time **Set your founder password** form. That password is saved as a salted scrypt hash and signs the founder in. After it is set, the one-time form stays locked. A signed-in founder can change the password from API Keys.
+
+A signed-in founder can paste ElevenLabs, OpenAI, and xAI keys in **API Keys**. Those values are encrypted in the club database and never returned to the browser. Environment keys still win when they are set.
+
+`KENZA_FOUNDER_KEY` still works as a founder sign-in secret when it is configured. The founder dashboard is not available without a founder sign-in.
