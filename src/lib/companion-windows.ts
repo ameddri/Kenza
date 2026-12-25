@@ -107,7 +107,7 @@ async function syncUserFromWindow(userId: string, window: CompanionWindow) {
 
 async function insertWelcome(userId: string, companionId: string, guestName: string, companionName: string) {
   const existing = await sqlOne<{ id: string }>(
-    "select id from chat_messages where user_id = $1 and companion_id = $2 limit 1",
+    "select id from chat_messages where user_id = $1 and companion_id = $2 and room = 'lounge' limit 1",
     [userId, companionId],
   );
   if (existing) return;
@@ -270,7 +270,12 @@ export async function saveCompanionWindow(
   return saved;
 }
 
-export async function loadCompanionMessages(userId: string, companionId: string, limit = 200) {
+export async function loadCompanionMessages(
+  userId: string,
+  companionId: string,
+  limit = 200,
+  room: "lounge" | "parlor" = "lounge",
+) {
   return sql<{
     id: string;
     sender: string;
@@ -281,9 +286,12 @@ export async function loadCompanionMessages(userId: string, companionId: string,
     card_ref: string | null;
     card_title: string | null;
   }>(
-    `select id, sender, content, vibe, created_at, card_kind, card_ref, card_title from chat_messages
-     where user_id = $1 and companion_id = $2
-     order by created_at asc limit $3`,
-    [userId, companionId, limit],
+    // Newest `limit` messages, returned oldest first.
+    `select * from (
+       select id, sender, content, vibe, created_at, card_kind, card_ref, card_title from chat_messages
+       where user_id = $1 and companion_id = $2 and room = $4
+       order by created_at desc limit $3
+     ) recent order by created_at asc`,
+    [userId, companionId, limit, room],
   );
 }

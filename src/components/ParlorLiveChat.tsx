@@ -9,6 +9,7 @@ import { DEFAULT_COMPANION } from "@/lib/companion-catalog";
 import type { LanguageId } from "@/lib/languages";
 import {
   fetchNeuralSpeech,
+  neuralVoiceConfigured,
   playLoungeBytes,
   primeBrowserSpeech,
   readSpeechAmplitude,
@@ -119,7 +120,7 @@ export function ParlorLiveChat() {
   }, [busy]);
 
   useEffect(() => {
-    api<LoungePayload>("/api/chat")
+    api<LoungePayload>("/api/chat?room=parlor")
       .then((data) => {
         setMessages(data.messages.filter((message) => !message.card).slice(-12));
         if (data.companion && "id" in data.companion) {
@@ -268,6 +269,11 @@ export function ParlorLiveChat() {
           resolve();
           return;
         }
+        if (await neuralVoiceConfigured()) {
+          setMicNote("The voice paused for a moment. Her reply is in the chat.");
+          done();
+          return;
+        }
         await whenVoicesReady();
         if (speakGenRef.current !== gen) {
           resolve();
@@ -310,6 +316,7 @@ export function ParlorLiveChat() {
             content,
             companionId: companionIdRef.current || undefined,
             language: languageRef.current,
+            room: "parlor",
           }),
         });
         const text = fallback.soraya?.content?.trim();
@@ -321,9 +328,7 @@ export function ParlorLiveChat() {
         setError(err instanceof Error ? err.message : "The live reply paused. Showing a local answer.");
       }
     }
-    const local = "I'm right here. Say that again and I'll stay with you.";
-    await revealWords(local, onPartial);
-    return local;
+    throw new Error(`The line to ${companion?.name ?? DEFAULT_COMPANION.name} dropped. Send that again.`);
   }
 
   async function streamReply(content: string, onPartial: (text: string) => void): Promise<string> {
@@ -339,6 +344,7 @@ export function ParlorLiveChat() {
           content,
           companionId: companionIdRef.current || undefined,
           language: languageRef.current,
+          room: "parlor",
         }),
         signal: controller.signal,
       });
@@ -431,13 +437,13 @@ export function ParlorLiveChat() {
       if (fromCall) await spoken;
       else void spoken;
     } catch (err) {
+      // No made-up reply: drop the empty bubble, put the words back, and say what happened.
       setError(err instanceof Error ? err.message : "Message did not send");
-      const local = "I'm right here. Say that again and I'll stay with you.";
-      setMessages((prev) => prev.map((message) => (message.id === pendingId ? { ...message, content: local } : message)));
+      setMessages((prev) => prev.filter((message) => message.id !== pendingId));
+      if (!fromCall) setDraft(content);
+      if (fromCall) setCallCaption("The line dropped. Say that again.");
       setBusy(false);
       busyRef.current = false;
-      if (fromCall) await speakReply(local);
-      else void speakReply(local);
     } finally {
       setBusy(false);
       busyRef.current = false;
