@@ -106,7 +106,7 @@ function JoinForm() {
         <p className="gold" style={{ marginTop: 0 }}>{priceLine}</p>
         <p className="muted">Your card is saved at checkout. Billing starts after 5 days and repeats monthly unless you cancel on your account page.</p>
         <AiNotice />
-        <p className="muted">Soraya Club is for adults 18 and older. Conversation stays romantic, tasteful, and never explicit.</p>
+        <p className="muted">Kenza Club is for adults 18 and older. Conversation stays romantic, tasteful, and never explicit.</p>
         {!stripeReady && (
           <p className="muted">Trial checkout opens once payment is connected. Until then, leave your email on the waitlist.</p>
         )}

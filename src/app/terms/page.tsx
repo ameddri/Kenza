@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Contact, LegalPage, Section } from "@/components/LegalPage";
 
-export const metadata: Metadata = { title: "Terms · Soraya Club" };
+export const metadata: Metadata = { title: "Terms · Kenza Club" };
 export const dynamic = "force-dynamic";
 
 export default function TermsPage() {
   return (
     <LegalPage title="Terms">
       <Section title="What this is">
-        <p>Soraya Club is a website where you chat with AI characters, play games, and plan your day. Soraya and every companion are software. No real person is on the other side of the chat.</p>
+        <p>Kenza Club is a website where you chat with AI characters, play games, and plan your day. Soraya and every companion are software. No real person is on the other side of the chat.</p>
       </Section>
       <Section title="Adults only">
         <p>You must be 18 or older to join. We may close any account that belongs to someone younger.</p>

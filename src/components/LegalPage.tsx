@@ -15,7 +15,7 @@ export function LegalPage({ title, children }: { title: string; children: React.
   return (
     <div className="shell">
       <main style={{ maxWidth: 720, margin: "0 auto", padding: "28px 20px", lineHeight: 1.7 }}>
-        <Link href="/" className="gold">Soraya Club</Link>
+        <Link href="/" className="gold">Kenza Club</Link>
         <h1 className="serif" style={{ fontSize: 44, lineHeight: 1.1, margin: "16px 0 4px" }}>{title}</h1>
         <p className="muted" style={{ marginTop: 0 }}>Last updated December 24, 2026</p>
         {children}

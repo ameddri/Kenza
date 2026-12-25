@@ -12,7 +12,7 @@ function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const founderHint = params.get("founder") === "1";
-  const [email, setEmail] = useState(founderHint ? "founder@soraya.club" : "");
+  const [email, setEmail] = useState(founderHint ? "founder@kenza.club" : "");
   const [password, setPassword] = useState("");
   const [setupPassword, setSetupPassword] = useState("");
   const [setupConfirm, setSetupConfirm] = useState("");
@@ -27,7 +27,7 @@ function LoginForm() {
   }, []);
 
   useEffect(() => {
-    if (founderHint) setEmail((current) => current || "founder@soraya.club");
+    if (founderHint) setEmail((current) => current || "founder@kenza.club");
   }, [founderHint]);
 
   function go(user: PublicUser) {

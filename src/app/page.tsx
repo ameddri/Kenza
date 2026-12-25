@@ -41,7 +41,7 @@ export default function LandingPage() {
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "20px 20px 0", maxWidth: 1120, margin: "0 auto" }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <Avatar size={40} />
-          <span className="serif" style={{ fontSize: 26 }}>Soraya Club</span>
+          <span className="serif" style={{ fontSize: 26 }}>Kenza Club</span>
         </div>
         <div style={{ display: "flex", gap: 10 }}>
           <Link href="/login" className="btn btn-ghost">Sign in</Link>

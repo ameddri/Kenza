@@ -14,7 +14,7 @@ const cormorant = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: "Soraya Club",
+  title: "Kenza Club",
   description: "An AI companion club for conversation, laughs, games, and a calmer day.",
 };
 

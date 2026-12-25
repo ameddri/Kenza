@@ -54,7 +54,7 @@ export function ClubShell({ children }: { children: React.ReactNode }) {
         <Link href="/lounge" className="club-brand">
           <Avatar size={40} />
           <div>
-            <div className="serif club-brand-name">Soraya Club</div>
+            <div className="serif club-brand-name">Kenza Club</div>
             <div className="muted club-brand-sub">AI companions</div>
           </div>
         </Link>

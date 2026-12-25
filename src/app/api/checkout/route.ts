@@ -52,7 +52,7 @@ export async function POST(request: Request) {
               unit_amount: amountFor(tier),
               recurring: { interval: "month" },
               product_data: {
-                name: tier === "inner" ? "Soraya Club Inner Circle" : "Soraya Club Founding Member",
+                name: tier === "inner" ? "Kenza Club Inner Circle" : "Kenza Club Founding Member",
               },
             },
           },

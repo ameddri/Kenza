@@ -1,4 +1,4 @@
-# Soraya Club
+# Kenza Club
 
 A private members' club for conversation, laughs, games, and a calmer day.
 

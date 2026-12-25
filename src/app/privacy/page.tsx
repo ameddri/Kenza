@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Contact, LegalPage, Section } from "@/components/LegalPage";
 
-export const metadata: Metadata = { title: "Privacy · Soraya Club" };
+export const metadata: Metadata = { title: "Privacy · Kenza Club" };
 export const dynamic = "force-dynamic";
 
 export default function PrivacyPage() {

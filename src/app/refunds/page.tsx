@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Contact, LegalPage, Section } from "@/components/LegalPage";
 
-export const metadata: Metadata = { title: "Refunds · Soraya Club" };
+export const metadata: Metadata = { title: "Refunds · Kenza Club" };
 export const dynamic = "force-dynamic";
 
 export default function RefundsPage() {
