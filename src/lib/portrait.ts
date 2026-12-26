@@ -37,4 +37,9 @@ export function portraitSrc(look?: string | null): string {
   return lookById(look ?? "")?.src ?? lookById(DEFAULT_LOOK)!.src;
 }
 
+// Double-size versions for full-screen views. Small pictures keep the lighter files.
+export function portraitHdSrc(look?: string | null): string {
+  return `/soraya-${lookById(look ?? "")?.id ?? DEFAULT_LOOK}-hd.webp?v=${PORTRAIT_CACHE}`;
+}
+
 export const SORAYA_PORTRAIT = portraitSrc(DEFAULT_LOOK);

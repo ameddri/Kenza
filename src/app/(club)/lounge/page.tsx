@@ -14,7 +14,7 @@ import {
   unlockLoungeAudio,
   whenVoicesReady,
 } from "@/lib/lounge-voice";
-import { isSignatureLook, portraitSrc } from "@/lib/portrait";
+import { isSignatureLook, portraitHdSrc, portraitSrc } from "@/lib/portrait";
 import type { ChatMessage, CompanionWindow, Vibe } from "@/lib/types";
 import { VIBES } from "@/lib/types";
 
@@ -964,7 +964,7 @@ export default function LoungePage() {
         <div className={`call-stage ${inCall ? "live" : "ended"}`}>
           <div className={`call-portrait ${cameraOn && inCall ? "breathing" : ""}`}>
             {inCall && cameraOn ? (
-              <img src={portraitSrc(companion.look)} alt={`${companion.name} on a private video call`} />
+              <img src={portraitHdSrc(companion.look)} alt={`${companion.name} on a private video call`} />
             ) : inCall ? (
               <div className="call-camera-off">
                 <div className="serif" style={{ fontSize: 46 }}>{companion.name}</div>

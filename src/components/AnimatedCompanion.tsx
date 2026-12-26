@@ -1,58 +1,48 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { portraitSrc, type SignatureLookId } from "@/lib/portrait";
+import { lookById, portraitHdSrc, type SignatureLookId } from "@/lib/portrait";
 
-type Landmark = { x: number; y: number };
+// The portrait itself is never redrawn. Life comes from slow camera movement, flickering
+// light, drifting embers, and light that follows her voice.
 
-type FaceMap = {
-  leftEye: Landmark;
-  rightEye: Landmark;
-  mouth: Landmark;
-  eyeW: number;
-  eyeH: number;
-  mouthW: number;
+type Flame = { x: number; y: number; r: number };
+
+const IMAGE_RATIO = 864 / 1152;
+const FOCUS_Y = 0.18;
+
+// Candles and lanterns in each picture, as fractions of its width and height.
+const FLAMES: Record<SignatureLookId, Flame[]> = {
+  burgundy: [
+    { x: 0.03, y: 0.508, r: 0.09 },
+    { x: 0.04, y: 0.715, r: 0.12 },
+    { x: 0.03, y: 0.905, r: 0.13 },
+    { x: 0.93, y: 0.31, r: 0.07 },
+  ],
+  black: [
+    { x: 0.022, y: 0.462, r: 0.1 },
+    { x: 0.957, y: 0.538, r: 0.08 },
+    { x: 0.012, y: 0.3, r: 0.06 },
+  ],
+  arabian: [
+    { x: 0.03, y: 0.128, r: 0.14 },
+    { x: 0.31, y: 0.095, r: 0.09 },
+    { x: 0.66, y: 0.094, r: 0.1 },
+    { x: 0.059, y: 0.548, r: 0.1 },
+    { x: 0.15, y: 0.5, r: 0.1 },
+    { x: 0.985, y: 0.485, r: 0.09 },
+  ],
 };
 
-const FACES: Record<SignatureLookId, FaceMap> = {
-  burgundy: {
-    leftEye: { x: 0.376, y: 0.222 },
-    rightEye: { x: 0.496, y: 0.210 },
-    mouth: { x: 0.458, y: 0.334 },
-    eyeW: 0.046,
-    eyeH: 0.016,
-    mouthW: 0.052,
-  },
-  black: {
-    leftEye: { x: 0.455, y: 0.248 },
-    rightEye: { x: 0.575, y: 0.236 },
-    mouth: { x: 0.522, y: 0.330 },
-    eyeW: 0.05,
-    eyeH: 0.016,
-    mouthW: 0.056,
-  },
-  arabian: {
-    leftEye: { x: 0.412, y: 0.248 },
-    rightEye: { x: 0.530, y: 0.236 },
-    mouth: { x: 0.478, y: 0.338 },
-    eyeW: 0.048,
-    eyeH: 0.016,
-    mouthW: 0.054,
-  },
-};
+const EMBERS = Array.from({ length: 16 }, (_, i) => ({
+  // Keep to the edges: over her face they look like spots.
+  x: (i % 2 ? 0.88 : 0) + ((i * 0.618034) % 1) * 0.12,
+  phase: (i * 0.381966) % 1,
+  speed: 0.018 + ((i * 7) % 5) * 0.005,
+  size: 0.8 + ((i * 3) % 4) * 0.45,
+}));
 
-function faceFor(look?: string | null): FaceMap {
-  if (look === "black" || look === "arabian" || look === "burgundy") return FACES[look];
-  return FACES.burgundy;
-}
-
-function blinkAmount(now: number, blinkStarted: number): number {
-  if (now < blinkStarted) return 0;
-  const elapsed = now - blinkStarted;
-  if (elapsed > 160) return 0;
-  if (elapsed < 70) return elapsed / 70;
-  return 1 - (elapsed - 70) / 90;
-}
+const BARS = 21;
 
 export function AnimatedCompanion({
   look,
@@ -73,191 +63,110 @@ export function AnimatedCompanion({
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const image = new Image();
-    image.decoding = "async";
-    image.src = portraitSrc(look);
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const flames = FLAMES[lookById(look ?? "")?.id ?? "burgundy"];
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
-    let running = true;
-    let nextBlink = performance.now() + 900 + Math.random() * 700;
-    let blinkStarted = 0;
-    let skin = "rgb(168, 112, 82)";
-    let lip = "rgb(168, 92, 86)";
-    let mouthDark = "rgb(62, 28, 28)";
-    let sampled = false;
+    let width = 0;
+    let height = 0;
+    let level = 0;
 
-    let lastWidth = 0;
-    let lastHeight = 0;
     const resize = () => {
-      const parent = canvas.parentElement;
-      const width = Math.max(1, parent?.clientWidth || canvas.clientWidth || window.innerWidth);
-      const height = Math.max(1, parent?.clientHeight || canvas.clientHeight || Math.round(window.innerHeight * 0.82));
-      if (width === lastWidth && height === lastHeight && canvas.width > 1 && canvas.height > 1) return;
-      lastWidth = width;
-      lastHeight = height;
+      width = canvas.clientWidth;
+      height = canvas.clientHeight;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
+      canvas.width = Math.max(1, Math.round(width * dpr));
+      canvas.height = Math.max(1, Math.round(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
-    const sampleColors = () => {
-      if (!image.naturalWidth) return;
-      const probe = document.createElement("canvas");
-      probe.width = image.naturalWidth;
-      probe.height = image.naturalHeight;
-      const probeCtx = probe.getContext("2d");
-      if (!probeCtx) return;
-      try {
-        probeCtx.drawImage(image, 0, 0);
-      } catch {
-        sampled = true;
-        return;
+    const voiceLevel = (t: number) => {
+      const energy = amplitudeRef.current();
+      if (energy > 0.04) return Math.min(1, energy);
+      // The phone's own voice gives no loudness, so follow a speaking rhythm instead.
+      if (speakingRef.current || window.speechSynthesis?.speaking) {
+        return 0.35 + Math.abs(Math.sin(t * 5.1)) * 0.3 + Math.abs(Math.sin(t * 8.3)) * 0.2;
       }
-      const face = faceFor(look);
-      const read = (x: number, y: number) => {
-        const px = Math.max(0, Math.min(probe.width - 1, Math.round(x * probe.width)));
-        const py = Math.max(0, Math.min(probe.height - 1, Math.round(y * probe.height)));
-        try {
-          const data = probeCtx.getImageData(px, py, 1, 1).data;
-          return { css: `rgb(${data[0]}, ${data[1]}, ${data[2]})`, light: data[0] + data[1] + data[2] };
-        } catch {
-          return { css: "rgb(176, 118, 86)", light: 380 };
-        }
-      };
-      const cheek = [
-        read(face.leftEye.x - 0.02, face.leftEye.y + 0.055),
-        read(face.rightEye.x + 0.02, face.rightEye.y + 0.055),
-        read(face.mouth.x, face.mouth.y + 0.045),
-      ].sort((a, b) => b.light - a.light)[0];
-      skin = cheek.light > 180 ? cheek.css : "rgb(176, 118, 86)";
-      lip = read(face.mouth.x, face.mouth.y).css;
-      mouthDark = "rgb(72, 32, 30)";
-      sampled = true;
+      return 0;
     };
 
     const draw = (now: number) => {
-      if (!running) return;
-      try {
-      resize();
-      const width = lastWidth || canvas.clientWidth;
-      const height = lastHeight || canvas.clientHeight;
+      const t = still.matches ? 0 : now / 1000;
+      level += (voiceLevel(now / 1000) - level) * 0.18;
       ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = "#090807";
-      ctx.fillRect(0, 0, width, height);
 
-      if ((image.complete || image.naturalWidth) && image.naturalWidth) {
-        if (!sampled) sampleColors();
-        const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
-        const drawW = image.naturalWidth * scale;
-        const drawH = image.naturalHeight * scale;
-        const dx = (width - drawW) / 2;
-        const faceFocus = 0.3;
-        let dy = height * 0.34 - faceFocus * drawH;
-        dy = Math.min(0, Math.max(height - drawH, dy));
-        const t = now / 1000;
-        const breathe = 1.02 + Math.sin(t * 1.35) * 0.028;
-        const sway = Math.sin(t * 0.7) * 0.038;
-        const bob = Math.sin(t * 1.35) * 16;
-        const drift = Math.sin(t * 0.55) * 12;
+      // Same maths as object-fit: cover, so each glow sits on its candle.
+      const drawH = Math.max(height, width / IMAGE_RATIO);
+      const drawW = drawH * IMAGE_RATIO;
+      const dx = (width - drawW) / 2;
+      const dy = (height - drawH) * FOCUS_Y;
 
-        ctx.save();
-        ctx.translate(width / 2 + drift, height / 2 + bob);
-        ctx.rotate(sway);
-        ctx.scale(breathe, breathe);
-        ctx.translate(-width / 2, -height / 2);
-        ctx.drawImage(image, dx, dy, drawW, drawH);
+      ctx.globalCompositeOperation = "lighter";
+      flames.forEach((flame, i) => {
+        const flicker = 0.5 + 0.22 * Math.sin(t * 5.3 + i * 2.1) + 0.16 * Math.sin(t * 9.7 + i * 4.7) + 0.12 * Math.sin(t * 2.1 + i);
+        const x = dx + flame.x * drawW;
+        const y = dy + flame.y * drawH;
+        const r = flame.r * drawW * (1.1 + flicker * 0.5);
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+        glow.addColorStop(0, `rgba(255, 186, 92, ${0.34 * flicker})`);
+        glow.addColorStop(1, "rgba(255, 140, 40, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      });
 
-        const face = faceFor(look);
-        const map = (point: Landmark) => ({
-          x: dx + point.x * drawW,
-          y: dy + point.y * drawH,
-        });
-        const left = map(face.leftEye);
-        const right = map(face.rightEye);
-        const mouth = map(face.mouth);
-        const eyeW = face.eyeW * drawW;
-        const eyeH = face.eyeH * drawH;
-        const mouthW = face.mouthW * drawW;
-
-        if (now >= nextBlink && blinkStarted === 0) blinkStarted = now;
-        const lids = blinkAmount(now, blinkStarted);
-        if (blinkStarted && now - blinkStarted > 170) {
-          blinkStarted = 0;
-          nextBlink = now + 2500 + Math.random() * 2000;
-        }
-        if (lids > 0.02) {
-          ctx.fillStyle = skin;
-          for (const eye of [left, right]) {
-            ctx.beginPath();
-            ctx.ellipse(eye.x, eye.y, eyeW * 1.05, eyeH * (0.45 + lids * 1.25), 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = "rgba(40, 24, 18, 0.55)";
-            ctx.lineWidth = 1.2;
-            ctx.beginPath();
-            ctx.moveTo(eye.x - eyeW, eye.y);
-            ctx.quadraticCurveTo(eye.x, eye.y + eyeH * lids * 0.8, eye.x + eyeW, eye.y);
-            ctx.stroke();
-          }
-        }
-
-        let open = 0;
-        const energy = amplitudeRef.current();
-        const synthSpeaking = typeof window !== "undefined" && Boolean(window.speechSynthesis?.speaking);
-        if (speakingRef.current || synthSpeaking || energy > 0.04) {
-          const cadence = 0.34 + Math.abs(Math.sin(t * 12.2)) * 0.46 + Math.abs(Math.sin(t * 18.6)) * 0.2;
-          open = Math.min(1, energy > 0.04 ? Math.max(energy, cadence * 0.55) : cadence);
-        }
-        if (open > 0.04) {
-          const openH = 3.2 + open * Math.max(11, drawH * 0.02);
-          ctx.save();
-          ctx.globalAlpha = 0.92;
-          ctx.fillStyle = mouthDark;
+      if (!still.matches) {
+        for (const ember of EMBERS) {
+          const life = (ember.phase + t * ember.speed) % 1;
+          const x = (ember.x + Math.sin(t * 0.4 + ember.phase * 9) * 0.02) * width;
+          ctx.fillStyle = `rgba(255, 196, 120, ${0.55 * Math.sin(life * Math.PI)})`;
           ctx.beginPath();
-          ctx.ellipse(mouth.x, mouth.y + openH * 0.08, mouthW * 0.62, openH, 0, 0, Math.PI * 2);
+          ctx.arc(x, height * (1 - life), ember.size, 0, Math.PI * 2);
           ctx.fill();
-          ctx.globalAlpha = 0.72;
-          ctx.fillStyle = lip;
-          ctx.beginPath();
-          ctx.ellipse(mouth.x, mouth.y - openH * 0.42, mouthW * 0.78, Math.max(1.6, openH * 0.22), 0, Math.PI, Math.PI * 2);
-          ctx.fill();
-          ctx.beginPath();
-          ctx.ellipse(mouth.x, mouth.y + openH * 0.62, mouthW * 0.7, Math.max(1.8, openH * 0.26), 0, 0, Math.PI);
-          ctx.fill();
-          ctx.restore();
         }
-        ctx.restore();
-      }
-      } catch {
-        // Keep the call portrait alive even if one frame fails on mobile Chrome.
       }
 
+      if (level > 0.02) {
+        const rise = height * 0.3;
+        const light = ctx.createLinearGradient(0, height, 0, height - rise);
+        light.addColorStop(0, `rgba(230, 178, 104, ${0.42 * level})`);
+        light.addColorStop(1, "rgba(230, 178, 104, 0)");
+        ctx.fillStyle = light;
+        ctx.fillRect(0, height - rise, width, rise);
+
+        ctx.globalCompositeOperation = "source-over";
+        ctx.fillStyle = `rgba(246, 220, 176, ${Math.min(0.95, level * 2.4)})`;
+        const gap = 8;
+        const base = height - 104;
+        for (let i = 0; i < BARS; i += 1) {
+          const fromMiddle = Math.abs(i - (BARS - 1) / 2) / (BARS / 2);
+          const wave = 0.45 + 0.55 * Math.abs(Math.sin((still.matches ? 0 : now / 1000) * 7 + i * 0.9));
+          const barH = 4 + 34 * level * wave * (1 - fromMiddle * 0.75);
+          ctx.beginPath();
+          ctx.roundRect(width / 2 + (i - (BARS - 1) / 2) * gap - 1.75, base - barH / 2, 3.5, barH, 1.75);
+          ctx.fill();
+        }
+      }
+      ctx.globalCompositeOperation = "source-over";
       frame = window.requestAnimationFrame(draw);
     };
 
     resize();
     const observer = new ResizeObserver(resize);
-    if (canvas.parentElement) observer.observe(canvas.parentElement);
-    image.onload = () => {
-      sampled = false;
-    };
-    image.onerror = () => {
-      sampled = true;
-    };
-    if (image.complete && image.naturalWidth) sampled = false;
+    observer.observe(canvas);
     frame = window.requestAnimationFrame(draw);
-
     return () => {
-      running = false;
       window.cancelAnimationFrame(frame);
       observer.disconnect();
     };
   }, [look]);
 
-  return <canvas ref={canvasRef} className="parlor-call-canvas" role="img" aria-label={alt} />;
+  return (
+    <div className="parlor-call-portrait">
+      <div className="parlor-call-camera">
+        <img src={portraitHdSrc(look)} alt={alt} draggable={false} />
+      </div>
+      <canvas ref={canvasRef} aria-hidden="true" />
+    </div>
+  );
 }
