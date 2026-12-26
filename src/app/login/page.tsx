@@ -30,6 +30,16 @@ function LoginForm() {
     if (founderHint) setEmail((current) => current || "founder@kenza.club");
   }, [founderHint]);
 
+  // Already signed in as the owner: skip the form.
+  useEffect(() => {
+    if (!founderHint) return;
+    api<{ user: PublicUser | null }>("/api/me")
+      .then((data) => {
+        if (data.user?.role === "founder") router.replace("/founder");
+      })
+      .catch(() => undefined);
+  }, [founderHint, router]);
+
   function go(user: PublicUser) {
     if (user.role === "founder") router.push("/founder");
     else if (hasClubAccess(user)) router.push("/lounge");
