@@ -253,7 +253,7 @@ export default function LoungePage() {
     let bytes = clipRef.current?.text === text ? clipRef.current.bytes : null;
     let contentType = clipRef.current?.text === text ? clipRef.current.contentType : "audio/mpeg";
     if (!bytes) {
-      const clip = await fetchNeuralSpeech({ text, language });
+      const clip = await fetchNeuralSpeech({ text, language, look: companion?.look });
       if (speakGenRef.current !== gen) return false;
       if (!clip.ok) return false;
       bytes = clip.bytes;

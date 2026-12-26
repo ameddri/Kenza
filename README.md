@@ -23,7 +23,7 @@ Until Stripe keys are configured, checkout stays closed and the waitlist remains
 
 The companion lounge is a private video-call style conversation. Members can choose a mood and a language, including Auto-detect. Replies stay tasteful and non-explicit. Lounge starter chips send a first line immediately. Parlor games answer with varied host reactions whose warmth follows the joke, the guess, or the score.
 
-When `ELEVENLABS_API_KEY` is set, the lounge speaks with ElevenLabs `eleven_multilingual_v2`. Otherwise `OPENAI_API_KEY` unlocks OpenAI HD speech. Without either key, the lounge uses the best available browser voice. Live companion replies use `XAI_API_KEY`, `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY` when one of those is set.
+When `ELEVENLABS_API_KEY` is set, the lounge speaks with ElevenLabs `eleven_flash_v2_5`. Each look has its own voice in `src/lib/look-voices.ts`, with a built-in voice as the fallback on the free ElevenLabs plan. `ELEVENLABS_VOICE_ID` overrides them all. Otherwise `OPENAI_API_KEY` unlocks OpenAI HD speech. Without either key, the lounge uses the best available browser voice. Live companion replies use `XAI_API_KEY`, `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY` when one of those is set.
 
 ## Honesty and safety
 

@@ -102,6 +102,8 @@ export function ParlorLiveChat() {
 
   const companionName = companion?.name ?? DEFAULT_COMPANION.name;
   const look = companion?.look ?? DEFAULT_COMPANION.look;
+  const lookRef = useRef(look);
+  lookRef.current = look;
 
   useEffect(() => {
     voiceOnRef.current = voiceOn;
@@ -241,6 +243,7 @@ export function ParlorLiveChat() {
           const fetched = await fetchNeuralSpeech({
             text: line,
             language: languageRef.current,
+            look: lookRef.current,
           });
           if (speakGenRef.current !== gen) {
             resolve();

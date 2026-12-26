@@ -253,6 +253,7 @@ export async function playLoungeBytes(input: {
 export async function fetchNeuralSpeech(input: {
   text: string;
   language?: LanguageId | "en";
+  look?: string;
   test?: boolean;
 }): Promise<{ ok: true; bytes: ArrayBuffer; contentType: string } | { ok: false; reason: string }> {
   const response = await fetch("/api/tts", {
@@ -262,6 +263,7 @@ export async function fetchNeuralSpeech(input: {
     body: JSON.stringify({
       text: input.text,
       language: input.language ?? "auto",
+      look: input.look,
       test: input.test === true,
     }),
   });
@@ -276,6 +278,7 @@ export async function fetchNeuralSpeech(input: {
 export async function playNeuralSpeech(input: {
   text: string;
   language?: LanguageId | "en";
+  look?: string;
   test?: boolean;
   isCurrent?: () => boolean;
   onStart?: () => void;

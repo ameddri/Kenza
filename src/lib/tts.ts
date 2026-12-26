@@ -1,8 +1,9 @@
 import { runtimeKeys, ttsProvider } from "./integrations";
+import { voicesForLook } from "./look-voices";
 
-const DEFAULT_ELEVENLABS_VOICE = "OZ0L6eISlOejga3XjDFt";
-const LEGACY_ELEVENLABS_VOICE = "EXAVITQu4vr4xnSDxMaL";
 const MAX_TTS_CHARS = 800;
+// A stuck voice must not freeze the call. The browser voice takes over instead.
+const TTS_TIMEOUT_MS = 8000;
 
 export type TtsAudio = {
   bytes: ArrayBuffer;
@@ -13,14 +14,23 @@ export type TtsAudio = {
 export type TtsFailure = {
   ok: false;
   reason: string;
+  status?: number;
 };
 
 function clipSpeech(text: string): string {
   return text.replace(/\s+/g, " ").trim().slice(0, MAX_TTS_CHARS);
 }
 
-function elevenLabsVoiceId(): string {
-  return process.env.ELEVENLABS_VOICE_ID?.trim() || DEFAULT_ELEVENLABS_VOICE;
+// A plan that can't use a voice refuses it every time, so skip that voice for an hour
+// instead of making the member wait for a failed call before each line.
+const REFUSED_FOR_MS = 60 * 60 * 1000;
+const refusedUntil = new Map<string, number>();
+
+function voiceOrder(look?: string | null): string[] {
+  const override = process.env.ELEVENLABS_VOICE_ID?.trim();
+  if (override) return [override];
+  const { studio, standard } = voicesForLook(look);
+  return (refusedUntil.get(studio) ?? 0) > Date.now() ? [standard] : [studio, standard];
 }
 
 function providerFailure(provider: "ElevenLabs" | "OpenAI", status: number, detail: string): string {
@@ -63,17 +73,18 @@ async function elevenLabsSpeech(
     },
     body: JSON.stringify({
       text,
-      model_id: "eleven_multilingual_v2",
-      voice_settings: {
-        stability: 0.42,
-        similarity_boost: 0.78,
-        style: 0.38,
-        use_speaker_boost: true,
-      },
+      // The low-delay model. Style and speaker boost stay off because both slow it down.
+      model_id: "eleven_flash_v2_5",
+      voice_settings: { stability: 0.42, similarity_boost: 0.78 },
     }),
+    signal: AbortSignal.timeout(TTS_TIMEOUT_MS),
   });
   if (!response.ok) {
-    return { ok: false, reason: providerFailure("ElevenLabs", response.status, await readErrorDetail(response)) };
+    return {
+      ok: false,
+      status: response.status,
+      reason: providerFailure("ElevenLabs", response.status, await readErrorDetail(response)),
+    };
   }
   const bytes = await response.arrayBuffer();
   if (!bytes.byteLength) return { ok: false, reason: "ElevenLabs returned empty audio" };
@@ -103,6 +114,7 @@ async function openAiSpeech(
       "content-type": "application/json",
     },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(TTS_TIMEOUT_MS),
   });
   if (!response.ok) {
     return { ok: false, reason: providerFailure("OpenAI", response.status, await readErrorDetail(response)) };
@@ -118,7 +130,7 @@ function isAudio(result: TtsAudio | TtsFailure): result is TtsAudio {
 
 export async function synthesizeSpeech(
   text: string,
-  options?: { elevenLabsOnly?: boolean },
+  options?: { elevenLabsOnly?: boolean; look?: string | null },
 ): Promise<TtsAudio | TtsFailure> {
   const spoken = clipSpeech(text);
   if (!spoken) return { ok: false, reason: "Nothing to speak" };
@@ -129,15 +141,16 @@ export async function synthesizeSpeech(
   try {
     if (options?.elevenLabsOnly || provider === "elevenlabs") {
       if (!keys.elevenlabs) return { ok: false, reason: "ElevenLabs API key is not set" };
-      const preferred = await elevenLabsSpeech(spoken, elevenLabsVoiceId(), keys.elevenlabs);
-      if (isAudio(preferred)) return preferred;
-      if (!process.env.ELEVENLABS_VOICE_ID?.trim()) {
-        const legacy = await elevenLabsSpeech(spoken, LEGACY_ELEVENLABS_VOICE, keys.elevenlabs);
-        if (isAudio(legacy)) return legacy;
-        if (options?.elevenLabsOnly) return legacy;
-      } else if (options?.elevenLabsOnly) {
-        return preferred;
+      let failure: TtsFailure = { ok: false, reason: "ElevenLabs voice is unavailable" };
+      for (const voiceId of voiceOrder(options?.look)) {
+        const result = await elevenLabsSpeech(spoken, voiceId, keys.elevenlabs);
+        if (isAudio(result)) return result;
+        failure = result;
+        if (result.status && [400, 401, 402, 403, 404].includes(result.status)) {
+          refusedUntil.set(voiceId, Date.now() + REFUSED_FOR_MS);
+        }
       }
+      if (options?.elevenLabsOnly) return failure;
     }
     if (!keys.openai) {
       return { ok: false, reason: options?.elevenLabsOnly ? "ElevenLabs voice is unavailable" : "Neural voice is unavailable" };

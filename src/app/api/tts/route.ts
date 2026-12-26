@@ -32,7 +32,10 @@ export async function POST(request: Request) {
     return error("Her studio voice is done for today. Your browser voice takes over until midnight UTC.", 429);
   }
 
-  const audio = await synthesizeSpeech(text, { elevenLabsOnly: founderTest });
+  const audio = await synthesizeSpeech(text, {
+    elevenLabsOnly: founderTest,
+    look: typeof body?.look === "string" ? body.look : null,
+  });
   if (!isTtsAudio(audio)) {
     return error(founderTest ? audio.reason : "Neural voice is unavailable", 503);
   }
