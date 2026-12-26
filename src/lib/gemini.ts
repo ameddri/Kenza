@@ -1,4 +1,8 @@
-// Gemini through Netlify's AI Gateway: Netlify supplies the key and bills the project's credits.
+import { resolveSecret } from "./founder-secrets";
+
+// The founder's own key goes straight to Google. Without one, Netlify's AI Gateway supplies
+// a key and bills the project's credits, when Netlify injects it.
+const GOOGLE_BASE = "https://generativelanguage.googleapis.com";
 const MODEL = "gemini-3.8-flash";
 // Thinking counts toward this limit, so it is higher than the short replies need.
 const MAX_OUTPUT_TOKENS = 1024;
@@ -6,10 +10,21 @@ const MAX_OUTPUT_TOKENS = 1024;
 type ChatTurn = { role: string; content: string };
 type GeminiChunk = { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
 
-export function geminiGateway(): { key: string; base: string } | null {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  const base = process.env.GOOGLE_GEMINI_BASE_URL?.trim().replace(/\/+$/, "");
-  return key && base ? { key, base } : null;
+type Connection = { key: string; base: string; via: "own key" | "Netlify" };
+
+function gatewayFrom(keyName: string, urlName: string): Connection | null {
+  const key = process.env[keyName]?.trim();
+  const base = process.env[urlName]?.trim().replace(/\/+$/, "");
+  return key && base ? { key, base, via: "Netlify" } : null;
+}
+
+export async function geminiConnection(): Promise<Connection | null> {
+  const own = await resolveSecret("GEMINI_API_KEY");
+  if (own) return { key: own, base: GOOGLE_BASE, via: "own key" };
+  return (
+    gatewayFrom("GEMINI_API_KEY", "GOOGLE_GEMINI_BASE_URL") ??
+    gatewayFrom("NETLIFY_AI_GATEWAY_KEY", "NETLIFY_AI_GATEWAY_URL")
+  );
 }
 
 function textOf(chunk: GeminiChunk): string {
@@ -20,13 +35,13 @@ function textOf(chunk: GeminiChunk): string {
 }
 
 async function request(action: string, system: string, turns: ChatTurn[], temperature: number) {
-  const gateway = geminiGateway();
-  if (!gateway) throw new Error("Gemini is not connected");
+  const connection = await geminiConnection();
+  if (!connection) throw new Error("Gemini is not connected");
   // Gemini expects the conversation to open with the member.
   const start = turns.findIndex((turn) => turn.role !== "assistant");
-  const response = await fetch(`${gateway.base}/v1beta/models/${MODEL}:${action}`, {
+  const response = await fetch(`${connection.base}/v1beta/models/${MODEL}:${action}`, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-goog-api-key": gateway.key },
+    headers: { "content-type": "application/json", "x-goog-api-key": connection.key },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: turns.slice(Math.max(0, start)).map((turn) => ({

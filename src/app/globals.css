@@ -1063,6 +1063,17 @@ img { max-width: 100%; display: block; }
   flex-wrap: wrap;
 }
 
+.parlor-langs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.parlor-call-top .parlor-langs .chip:not(.active) {
+  color: var(--ivory);
+  background: rgba(26, 23, 20, 0.72);
+}
+
 .parlor-call-btn {
   min-height: 44px;
   min-width: 84px;

@@ -1,7 +1,9 @@
 import type { LanguageId } from "./languages";
 
-const DARIJA_ARABIC = /(واش|ديال|بزاف|دابا|كيداير|شنو|مزيان|بغيت|واخا|زعما|حيت|علاش|لاباس|كيدايرة)/;
-const DARIJA_LATIN = /\b(wach|dyal|bzaf|daba|chno|mzyan|bghit|wakha|labas|kif dayr|kidayr)\b/i;
+const DARIJA_ARABIC = /(واش|ديال|بزاف|دابا|كيداير|شنو|مزيان|بغيت|واخا|زعما|حيت|علاش|لاباس|كيدايرة|كيفاش|شكون|شحال|كنبغي|عافاك|توحشت)/;
+// Short words that also sit inside formal Arabic ones, so they only count standing alone.
+const DARIJA_WORDS = new Set(["فين", "ماشي", "راني", "راك", "نتي", "نتا", "هاد", "كاين", "خويا", "ختي"]);
+const DARIJA_LATIN = /\b(wach|dyal|bzaf|daba|chno|mzyan|bghit|wakha|labas|kif dayr|kidayr|kidayra|kidaira|kifach|chkoun|chhal|3lach|3afak|bghitek|bghiti|twahchtek|dyali|dyalek|mzyana|zwina|wa5a|chnou|chnahuwa|smiytek|smitek|ghadi|kayn|khoya|rani|kanbghik|hchouma)\b/i;
 
 export function detectLanguage(text: string): Exclude<LanguageId, "auto"> {
   const value = text.trim();
@@ -20,7 +22,7 @@ export function detectLanguage(text: string): Exclude<LanguageId, "auto"> {
   if (/[\u0370-\u03ff]/.test(value)) return "el";
 
   if (/[\u0600-\u06ff]/.test(value)) {
-    if (DARIJA_ARABIC.test(value)) return "ary";
+    if (DARIJA_ARABIC.test(value) || value.split(/[^\u0621-\u064a]+/).some((word) => DARIJA_WORDS.has(word))) return "ary";
     if (/[ےںٹڈڑھ]/.test(value)) return "ur";
     if (/[پچژگکی]/.test(value) && !/[ةى]/.test(value)) return "fa";
     return "ar";

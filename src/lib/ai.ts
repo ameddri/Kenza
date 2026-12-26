@@ -1,7 +1,8 @@
 import { aiProvider, runtimeKeys } from "./integrations";
-import { builtinCompanionReply, rewriteSelfAddress, sorayaSystemPrompt } from "./companion";
+import { rewriteSelfAddress, sorayaSystemPrompt } from "./companion";
 import { nationalityById, shadeById, shapeById, toneById, type CompanionProfile } from "./companion-catalog";
 import { geminiChat, streamGemini } from "./gemini";
+import { isOfflineReply, offlineReply } from "./offline-reply";
 import { safetyReply } from "./safety";
 import { languagePromptRule, type LanguageId } from "./languages";
 import type { ChatMessage, Task, Vibe } from "./types";
@@ -95,17 +96,7 @@ export async function generateCompanionReply(input: {
   const language = input.language ?? "auto";
   const clean = (text: string) => rewriteSelfAddress(text, input.name, input.companion?.name);
   const fallback = () => {
-    const reply = clean(builtinCompanionReply({
-      memberKey: input.memberKey,
-      name: input.companion?.nickname?.trim() || input.name,
-      message: input.message,
-      vibe: input.vibe,
-      tasks: input.tasks,
-      historyCount: input.history.length,
-      language,
-      companionName: input.companion?.name,
-      history: input.history,
-    }));
+    const reply = offlineReply(language, input.message);
     const saved = input.deskNote?.includes("task")
       ? "I saved that task for you."
       : input.deskNote?.includes("file")
@@ -116,7 +107,10 @@ export async function generateCompanionReply(input: {
       source: "builtin" as const,
     };
   };
-  if (!provider) return fallback();
+  if (!provider) {
+    console.error("AI reply failed: no AI is connected");
+    return fallback();
+  }
 
   const nationality = input.companion ? nationalityById(input.companion.nationality) : undefined;
   const system = sorayaSystemPrompt({
@@ -139,7 +133,7 @@ export async function generateCompanionReply(input: {
     languageRule: languagePromptRule(language),
     deskNote: input.deskNote,
   });
-  const history = input.history.slice(-16).map((m) => ({
+  const history = input.history.filter((m) => !isOfflineReply(m.content)).slice(-16).map((m) => ({
     role: m.sender === "soraya" ? "assistant" : "user",
     content: m.content.slice(0, 2000),
   }));
@@ -173,7 +167,7 @@ export async function generateCompanionReply(input: {
     const text = await anthropicChat(keys.anthropic!, system, messages, live);
     return { text: clean(text), source: "live" };
   } catch (error) {
-    console.error("AI reply failed, using a built-in answer:", error instanceof Error ? error.message : error);
+    console.error("AI reply failed:", error instanceof Error ? error.message : error);
     return fallback();
   }
 }
@@ -301,17 +295,7 @@ export async function* streamCompanionReply(input: {
   const language = input.language ?? "auto";
   const clean = (text: string) => rewriteSelfAddress(text, input.name, input.companion?.name);
   const fallbackText = () => {
-    const reply = clean(builtinCompanionReply({
-      memberKey: input.memberKey,
-      name: input.companion?.nickname?.trim() || input.name,
-      message: input.message,
-      vibe: input.vibe,
-      tasks: input.tasks,
-      historyCount: input.history.length,
-      language,
-      companionName: input.companion?.name,
-      history: input.history,
-    }));
+    const reply = offlineReply(language, input.message);
     const saved = input.deskNote?.includes("task")
       ? "I saved that task for you."
       : input.deskNote?.includes("file")
@@ -321,6 +305,7 @@ export async function* streamCompanionReply(input: {
   };
 
   if (!provider) {
+    console.error("AI reply failed: no AI is connected");
     const text = fallbackText();
     yield* streamWords(text);
     return { text, source: "builtin" };
@@ -347,14 +332,14 @@ export async function* streamCompanionReply(input: {
     languageRule: languagePromptRule(language),
     deskNote: input.deskNote,
   });
-  const history = input.history.slice(-16).map((message) => ({
+  const history = input.history.filter((m) => !isOfflineReply(m.content)).slice(-16).map((message) => ({
     role: message.sender === "soraya" ? "assistant" : "user",
     content: message.content.slice(0, 2000),
   }));
   const messages = [...history, { role: "user", content: input.message }];
 
+  let raw = "";
   try {
-    let raw = "";
     const sourceStream = provider === "gemini"
       ? streamGemini(system, messages)
       : provider === "anthropic"
@@ -373,7 +358,9 @@ export async function* streamCompanionReply(input: {
     if (!text) throw new Error("Empty AI response");
     return { text, source: "live" };
   } catch (error) {
-    console.error("AI reply failed, using a built-in answer:", error instanceof Error ? error.message : error);
+    console.error("AI reply failed:", error instanceof Error ? error.message : error);
+    // She was cut off partway: keep what she said rather than tacking on a second answer.
+    if (raw.trim()) return { text: clean(raw.trim()), source: "live" };
     const text = fallbackText();
     yield* streamWords(text);
     return { text, source: "builtin" };

@@ -10,9 +10,10 @@ type SecretStatus = {
   source: "dashboard" | "environment" | null;
 };
 
-type SecretName = "ELEVENLABS_API_KEY" | "OPENAI_API_KEY" | "XAI_API_KEY";
+type SecretName = "GEMINI_API_KEY" | "ELEVENLABS_API_KEY" | "OPENAI_API_KEY" | "XAI_API_KEY";
 
 const FIELDS: { name: SecretName; label: string; hint: string }[] = [
+  { name: "GEMINI_API_KEY", label: "Gemini API Key", hint: "Her brain · free key from Google AI Studio" },
   { name: "ELEVENLABS_API_KEY", label: "ElevenLabs API Key", hint: "Primary voice · eleven_multilingual_v2" },
   { name: "OPENAI_API_KEY", label: "OpenAI API Key", hint: "Optional · GPT conversation and HD voice fallback" },
   { name: "XAI_API_KEY", label: "xAI API Key", hint: "Optional · Grok conversation" },
@@ -28,12 +29,15 @@ function statusLabel(status: SecretStatus | undefined): string {
 export default function FounderPage() {
   const [secrets, setSecrets] = useState<Partial<Record<SecretName, SecretStatus>>>({});
   const [drafts, setDrafts] = useState<Record<SecretName, string>>({
+    GEMINI_API_KEY: "",
     ELEVENLABS_API_KEY: "",
     OPENAI_API_KEY: "",
     XAI_API_KEY: "",
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [brainMsg, setBrainMsg] = useState("");
+  const [brainError, setBrainError] = useState("");
   const [voiceMsg, setVoiceMsg] = useState("");
   const [voiceError, setVoiceError] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -80,6 +84,20 @@ export default function FounderPage() {
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not clear that key");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function testBrain() {
+    setBusy("brain");
+    setBrainMsg("");
+    setBrainError("");
+    try {
+      const result = await api<{ reply: string; via: string }>("/api/founder/ai-test", { method: "POST" });
+      setBrainMsg(`Working (${result.via}). She said: ${result.reply}`);
+    } catch (err) {
+      setBrainError(err instanceof Error ? err.message : "The brain test failed");
     } finally {
       setBusy(null);
     }
@@ -165,6 +183,11 @@ export default function FounderPage() {
             </div>
           </div>
         ))}
+        <button className="btn btn-gold" disabled={busy !== null} onClick={() => void testBrain()}>
+          {busy === "brain" ? "Testing her brain…" : "Test Her Brain"}
+        </button>
+        {brainMsg && <p className="voice-ok" dir="auto">{brainMsg}</p>}
+        {brainError && <p style={{ color: "var(--danger)", margin: 0 }}>{brainError}</p>}
         <button className="btn btn-gold" disabled={busy !== null} onClick={() => void testVoice()}>
           {busy === "test" ? "Testing voice…" : "Test ElevenLabs Voice"}
         </button>

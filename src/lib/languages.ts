@@ -49,11 +49,11 @@ export function languageById(id: string) {
 
 export function languagePromptRule(language: LanguageId): string {
   if (language === "auto") {
-    return "Language rule: Auto-detect. Reply in the same language the member just used. If the latest message mixes languages, follow the dominant one. If the language is unclear, continue in the language of the recent conversation, otherwise English.";
+    return "Language rule: Auto-detect. Reply in the same language the member just used. If they speak Moroccan Darija, in Arabic or Latin letters, answer in real Moroccan Darija, not formal Arabic. If the latest message mixes languages, follow the dominant one. If the language is unclear, continue in the language of the recent conversation, otherwise English.";
   }
   const item = languageById(language);
   if (language === "ary") {
-    return "Language rule: Reply naturally in Moroccan Darija (الدارجة المغربية). Match the member's script when they write in Arabic or Latin letters. Keep the tone warm and conversational.";
+    return "Language rule: Reply in Moroccan Darija (الدارجة المغربية), the way people really talk in Casablanca. Never use formal Arabic (الفصحى) or Egyptian or Gulf dialect: say واش, شنو, كيفاش, دابا, بزاف, ديال, بغيت, not هل, ماذا, كيف, الآن, جدا. French words Moroccans normally mix in are fine. Use Arabic letters, unless the member writes Darija in Latin letters (like 'labas, chno kadiri'), then use Latin letters too. If the member's latest message is clearly in another language, answer in that language.";
   }
   return `Language rule: Reply naturally in ${item?.label ?? "English"} (${item?.native ?? "English"}). Do not switch languages unless the member asks.`;
 }

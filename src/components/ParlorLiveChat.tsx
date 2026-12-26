@@ -7,7 +7,7 @@ import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/client";
 import { CHAT_LIMIT_MESSAGE } from "@/lib/daily-limits";
 import { DEFAULT_COMPANION } from "@/lib/companion-catalog";
-import type { LanguageId } from "@/lib/languages";
+import { languageById, type LanguageId } from "@/lib/languages";
 import {
   fetchNeuralSpeech,
   playLoungeBytes,
@@ -41,6 +41,12 @@ type LoungePayload = {
   language?: LanguageId;
   companion?: CompanionWindow;
 };
+
+const SPOKEN: { id: LanguageId; label: string }[] = [
+  { id: "ary", label: "الدارجة" },
+  { id: "fr", label: "Français" },
+  { id: "en", label: "English" },
+];
 
 function delay(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -87,6 +93,7 @@ export function ParlorLiveChat() {
   const busyRef = useRef(false);
   const voiceOnRef = useRef(true);
   const autoSendRef = useRef(true);
+  const [language, setLanguage] = useState<LanguageId>("auto");
   const languageRef = useRef<LanguageId>("auto");
   const companionIdRef = useRef("");
   const speakGenRef = useRef(0);
@@ -128,7 +135,11 @@ export function ParlorLiveChat() {
         if (data.companion && "id" in data.companion) {
           setCompanion(data.companion);
           companionIdRef.current = data.companion.id;
-          languageRef.current = data.language ?? data.companion.language ?? "auto";
+          const saved = data.language ?? data.companion.language ?? "auto";
+          // The microphone hears one language at a time, so "auto" needs a real starting point.
+          const start = saved === "auto" && data.companion.nationality === "moroccan" ? "ary" : saved;
+          languageRef.current = start;
+          setLanguage(start);
           setVoiceOn(data.companion.voiceEnabled !== false);
           voiceOnRef.current = data.companion.voiceEnabled !== false;
           voiceSpeedRef.current = data.companion.voiceSpeed || 1;
@@ -170,6 +181,21 @@ export function ParlorLiveChat() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function chooseLanguage(next: LanguageId) {
+    languageRef.current = next;
+    setLanguage(next);
+    void api("/api/chat", {
+      method: "PATCH",
+      body: JSON.stringify({ language: next, companionId: companionIdRef.current }),
+    }).catch(() => undefined);
+    if (callActiveRef.current && !callMutedRef.current && !speakingRef.current && !busyRef.current) {
+      stopListening();
+      transcriptRef.current = "";
+      setInterim("");
+      scheduleCallRestart(300);
+    }
+  }
 
   function stopListening() {
     if (silenceTimerRef.current) {
@@ -850,6 +876,25 @@ export function ParlorLiveChat() {
     void sendMessage(draft);
   }
 
+  const spoken = language === "auto" || SPOKEN.some((item) => item.id === language)
+    ? SPOKEN
+    : [{ id: language, label: languageById(language)?.native ?? language }, ...SPOKEN];
+  const languagePicker = (
+    <div className="parlor-langs" role="group" aria-label="Language you speak">
+      {spoken.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className={`chip ${language === item.id ? "active" : ""}`}
+          aria-pressed={language === item.id}
+          onClick={() => chooseLanguage(item.id)}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <>
       <section className="card parlor-live" aria-label="Parlor live chat">
@@ -889,6 +934,8 @@ export function ParlorLiveChat() {
             </button>
           </div>
         </div>
+
+        {languagePicker}
 
         <div className="parlor-live-status" aria-live="polite">
           {listening && <span className="parlor-listen-pill">Listening… {interim}</span>}
@@ -962,6 +1009,7 @@ export function ParlorLiveChat() {
             <div className="parlor-call-top">
               <span className="parlor-speak-pill">{callStatus === "speaking" || speaking ? "Speaking…" : callStatus === "thinking" ? "Thinking…" : callMuted ? "Mic muted" : "Listening…"}</span>
               <strong className="serif">{companionName}</strong>
+              {languagePicker}
             </div>
             {cameraOn ? (
               <video

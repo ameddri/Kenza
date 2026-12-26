@@ -1,5 +1,5 @@
 import { resolveSecret } from "./founder-secrets";
-import { geminiGateway } from "./gemini";
+import { geminiConnection } from "./gemini";
 
 export function stripeConfigured(): boolean {
   return Boolean(process.env.STRIPE_SECRET_KEY?.trim());
@@ -20,7 +20,7 @@ export async function aiProvider(): Promise<"xai" | "anthropic" | "openai" | "ge
   if (keys.xai) return "xai";
   if (keys.anthropic) return "anthropic";
   if (keys.openai) return "openai";
-  if (geminiGateway()) return "gemini";
+  if (await geminiConnection()) return "gemini";
   return null;
 }
 

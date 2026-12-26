@@ -5,7 +5,8 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useCompanionLook } from "@/components/PortraitProvider";
 import { api } from "@/lib/client";
 import { DEFAULT_COMPANION, nationalityById, type CompanionProfile } from "@/lib/companion-catalog";
-import { isRtlLanguage, LANGUAGES, speechLang, type LanguageId } from "@/lib/languages";
+import { recognitionLang } from "@/lib/parlor-speech";
+import { isRtlLanguage, LANGUAGES, type LanguageId } from "@/lib/languages";
 import {
   fetchNeuralSpeech,
   playLoungeBytes,
@@ -483,7 +484,7 @@ export default function LoungePage() {
     setLiveTranscript("");
     setMicNote("");
     const recognition = new SpeechRecognition();
-    recognition.lang = speechLang(languageRef.current);
+    recognition.lang = recognitionLang(languageRef.current);
     recognition.continuous = mode === "live";
     recognition.interimResults = true;
     recognition.onresult = (event) => {
