@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { InviteFriends } from "@/components/InviteFriends";
 import { api } from "@/lib/client";
 import { playNeuralSpeech, unlockLoungeAudio } from "@/lib/lounge-voice";
 
@@ -157,6 +158,8 @@ export default function FounderPage() {
         <h1 className="serif" style={{ margin: "6px 0", fontSize: "clamp(32px, 6vw, 46px)" }}>Voice & API Keys</h1>
         <p className="muted" style={{ marginTop: 0 }}>Paste a key, save it, and the lounge picks it up immediately. Raw keys never leave the server.</p>
       </div>
+
+      <InviteFriends />
 
       <section className="card keys-card">
         {FIELDS.map((field) => (

@@ -17,7 +17,7 @@ export async function GET() {
     `select count(*)::text as n from users where is_sample = false and tier = 'founding'`,
   );
   const innerCount = await sqlOne<{ n: string }>(
-    `select count(*)::text as n from users where is_sample = false and tier = 'inner'`,
+    `select count(*)::text as n from users where is_sample = false and tier = 'inner' and guest_until is null`,
   );
   const waitlist = await sql<{ email: string; created_at: string }>(
     "select email, created_at from waitlist order by created_at desc limit 100",

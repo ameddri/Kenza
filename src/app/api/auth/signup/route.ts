@@ -1,11 +1,13 @@
 import { AGE_CONFIRM_ERROR, ageConfirmed } from "@/lib/age";
 import { applySessionCookie, createSession, createUser, findUserByEmail, isFounderEmail } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { inviteOnly } from "@/lib/site-gate";
 import { error, rateLimit, readJson, clientKey } from "@/lib/http";
 import { cleanEmail, cleanName, cleanPassword } from "@/lib/validate";
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
+  if (inviteOnly()) return error("Kenza Club is invite-only for now", 403);
   if (!rateLimit(clientKey(request, "signup"), 8, 60_000)) return error("Please wait a moment", 429);
   const body = await readJson(request);
   if (!body) return error("Invalid request");

@@ -19,7 +19,7 @@ export default function PrivacyPage() {
       <Section title="Who else handles it">
         <ul>
           <li><strong>Stripe</strong> takes payments. Your card number goes to Stripe, not to us.</li>
-          <li><strong>AI providers</strong> (Google, xAI, OpenAI, or Anthropic) receive your message, recent chat, name, companion notes, and open tasks so they can write a reply.</li>
+          <li><strong>AI providers</strong> (Google, xAI, OpenAI, or Anthropic) receive your message, recent chat, name, companion notes, and open tasks so they can write a reply. On live calls, Google also receives your voice. During testing we use Google&apos;s free service, so Google may use this to improve its products, and people there may review it.</li>
           <li><strong>Voice providers</strong> (ElevenLabs or OpenAI) receive reply text to turn it into speech. If you use the microphone, your recording may go to OpenAI, or to your browser&apos;s own speech service, to turn it into text.</li>
           <li><strong>Hosting and database companies</strong> store and run the site.</li>
         </ul>

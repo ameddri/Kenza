@@ -27,7 +27,12 @@ type UserRow = {
   is_sample: boolean;
   stripe_subscription_id: string | null;
   stripe_subscription_status: string | null;
+  guest_until?: string | Date | null;
 };
+
+function guestExpired(row: UserRow): boolean {
+  return Boolean(row.guest_until) && new Date(row.guest_until!).getTime() <= Date.now();
+}
 
 export function toPublicUser(row: UserRow): PublicUser {
   return {
@@ -35,7 +40,7 @@ export function toPublicUser(row: UserRow): PublicUser {
     email: row.email,
     name: row.name,
     role: row.role,
-    tier: row.tier,
+    tier: guestExpired(row) ? "none" : row.tier,
     memberNumber: row.member_number,
     xp: row.xp,
     streak: row.streak,
@@ -172,6 +177,7 @@ export async function getUserFromToken(token: string | undefined): Promise<Publi
 
 export function userCanEnterClub(row: UserRow): boolean {
   if (row.role === "founder") return true;
+  if (guestExpired(row)) return false;
   if (!isPaid(row.tier)) return false;
   return subscriptionAllowsAccess(row.stripe_subscription_status);
 }
@@ -239,7 +245,8 @@ export async function grantMembership(
      set tier = $1,
          stripe_customer_id = coalesce($2, stripe_customer_id),
          stripe_subscription_id = coalesce($3, stripe_subscription_id),
-         stripe_subscription_status = $4
+         stripe_subscription_status = $4,
+         guest_until = null
      where id = $5`,
     [tier, input?.customerId ?? null, input?.subscriptionId ?? null, status, userId],
   );

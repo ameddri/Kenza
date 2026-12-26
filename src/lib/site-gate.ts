@@ -15,6 +15,14 @@ function passwordFrom(authorization: string | null): string | null {
   }
 }
 
+const INVITE_PAGES = ["/invite", "/login", "/terms", "/privacy", "/refunds"];
+const INVITE_API = ["/api/invite", "/api/me", "/api/auth/login", "/api/auth/logout", "/api/auth/founder-setup"];
+
+/** SITE_PUBLIC=invite: signing in works, but new accounts come only from an invite link. */
+export function inviteOnly(): boolean {
+  return process.env.HOST_GATE === "on" && process.env.SITE_PUBLIC?.trim().toLowerCase() === "invite";
+}
+
 /** Any user name works; only the password counts. With no password set, the site stays closed. */
 export async function gateDecision(input: {
   gated: boolean;
@@ -22,10 +30,17 @@ export async function gateDecision(input: {
   password?: string;
   path: string;
   authorization: string | null;
-}): Promise<"allow" | "ask" | "closed"> {
-  if (!input.gated || input.isPublic?.trim().toLowerCase() === "yes") return "allow";
+  signedIn?: boolean;
+}): Promise<"allow" | "ask" | "closed" | "invite"> {
+  const mode = input.isPublic?.trim().toLowerCase();
+  if (!input.gated || mode === "yes") return "allow";
   // Stripe can't type a password. That route checks Stripe's own signature.
   if (input.path === "/api/stripe/webhook") return "allow";
+  if (mode === "invite") {
+    // The cookie only opens pages. Every private API still checks the real session.
+    const open = INVITE_PAGES.includes(input.path) || INVITE_API.includes(input.path) || /^\/[\w-]+\.(jpg|webp|svg)$/.test(input.path);
+    return open || input.signedIn ? "allow" : "invite";
+  }
   const expected = input.password?.trim();
   if (!expected) return "closed";
   const given = passwordFrom(input.authorization);
