@@ -49,6 +49,7 @@ Set these variables in Netlify:
 
 - `SITE_PASSWORD`: visitors need it while the site is private. With none set, the site answers "not open yet".
 - `KENZA_FOUNDER_KEY`: the founder's sign-in password on this host.
+- `FOUNDER_SETUP`: set it to `yes` to choose the founder password on the sign-in page instead of using `KENZA_FOUNDER_KEY`. Only do this while Netlify's own sign-in locks the project. The form works once.
 - `SESSION_SECRET`: a long random text that protects saved API keys. Changing it later makes the saved keys unreadable.
 - `SUPPORT_EMAIL`: shown on the legal pages.
 
