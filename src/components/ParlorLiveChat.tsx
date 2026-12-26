@@ -33,6 +33,8 @@ import {
   transcribeRecording,
   type SpeechRecognitionLike,
 } from "@/lib/parlor-speech";
+import { openLiveCall, type LiveCall } from "@/lib/live-call";
+import { safetyReply } from "@/lib/safety";
 import type { ChatMessage, CompanionWindow, Vibe } from "@/lib/types";
 
 type LoungePayload = {
@@ -88,6 +90,8 @@ export function ParlorLiveChat() {
   const transcriptRef = useRef("");
   const listenModeRef = useRef<"idle" | "chat" | "call">("idle");
   const callActiveRef = useRef(false);
+  const liveRef = useRef<LiveCall | null>(null);
+  const [live, setLive] = useState(false);
   const callMutedRef = useRef(false);
   const speakingRef = useRef(false);
   const busyRef = useRef(false);
@@ -189,6 +193,12 @@ export function ParlorLiveChat() {
       method: "PATCH",
       body: JSON.stringify({ language: next, companionId: companionIdRef.current }),
     }).catch(() => undefined);
+    if (liveRef.current) {
+      // Her voice is set for one language per call, so reopen the line in the new one.
+      closeLive();
+      void beginTalking();
+      return;
+    }
     if (callActiveRef.current && !callMutedRef.current && !speakingRef.current && !busyRef.current) {
       stopListening();
       transcriptRef.current = "";
@@ -806,16 +816,95 @@ export function ParlorLiveChat() {
     setCallMuted(false);
     callMutedRef.current = false;
     setInCall(true);
+    await beginTalking();
+  }
+
+  function closeLive() {
+    const call = liveRef.current;
+    liveRef.current = null;
+    setLive(false);
+    call?.close();
+  }
+
+  async function beginTalking() {
+    const loop = (callLoopRef.current += 1);
+    const current = () => callActiveRef.current && loop === callLoopRef.current;
+    setCallStatus("");
+    setCallCaption("Connecting…");
+    if (await startLive(current)) return;
+    if (!current()) return;
     setCallStatus("listening");
     setCallCaption("Listening…");
-    window.setTimeout(() => {
-      void startCallListening();
-    }, 180);
+    scheduleCallRestart(180);
+  }
+
+  /** The live line: she hears and answers directly. False means use the turn-by-turn call instead. */
+  async function startLive(current: () => boolean): Promise<boolean> {
+    try {
+      const pass = await api<{ token: string; model: string }>("/api/live/start", {
+        method: "POST",
+        body: JSON.stringify({ companionId: companionIdRef.current || undefined, language: languageRef.current }),
+      });
+      if (!current()) return false;
+      const call = await openLiveCall(pass, {
+        onSpeaking: (value) => {
+          if (!current()) return;
+          speakingRef.current = value;
+          setSpeaking(value);
+          setCallStatus(value ? "speaking" : "listening");
+        },
+        onHeard: (text) => {
+          if (!current()) return;
+          setInterim(text);
+          // The call goes on, and the real help stays on screen.
+          const help = safetyReply({ message: text, companionName, language: languageRef.current });
+          if (help) setMicNote(help);
+        },
+        onSaid: (text) => {
+          if (!current()) return;
+          setInterim("");
+          setCallCaption(text);
+        },
+        onTurn: (turn) => {
+          setInterim("");
+          const createdAt = new Date().toISOString();
+          const lines = (["member", "soraya"] as const)
+            .filter((sender) => turn[sender])
+            .map((sender) => ({ id: `live-${sender}-${createdAt}-${Math.random()}`, sender, content: turn[sender], vibe: companion?.vibe ?? "warm", createdAt }));
+          setMessages((prev) => [...prev, ...lines]);
+          void api("/api/live/save", {
+            method: "POST",
+            body: JSON.stringify({ ...turn, companionId: companionIdRef.current || undefined }),
+          }).catch(() => undefined);
+        },
+        onEnd: () => {
+          if (!current()) return;
+          hangUpInternal();
+          setMicNote("The live call ended. Tap Call to talk again.");
+        },
+      });
+      if (!current()) {
+        call.close();
+        return false;
+      }
+      liveRef.current = call;
+      setLive(true);
+      call.setMuted(callMutedRef.current);
+      setCallStatus("listening");
+      setCallCaption("Listening…");
+      return true;
+    } catch (err) {
+      // Only the owner is told why; everyone else simply gets the ordinary call.
+      const reason = err instanceof Error ? err.message : "";
+      if (reason.startsWith("Live voice failed") || reason.startsWith("The live line")) setMicNote(reason);
+      return false;
+    }
   }
 
   function hangUpInternal() {
     callActiveRef.current = false;
     callLoopRef.current += 1;
+    closeLive();
     stopListening();
     stopSpeech();
     stopStream(callStreamRef.current);
@@ -860,6 +949,11 @@ export function ParlorLiveChat() {
     const next = !callMutedRef.current;
     callMutedRef.current = next;
     setCallMuted(next);
+    if (liveRef.current) {
+      liveRef.current.setMuted(next);
+      setCallCaption(next ? "Mic muted" : "Listening…");
+      return;
+    }
     if (next) {
       stopListening();
       setCallStatus("");
@@ -1031,7 +1125,7 @@ export function ParlorLiveChat() {
             {micNote && <p className="parlor-call-note" role="status">{micNote}</p>}
           </div>
           <div className="parlor-call-bar">
-            <button
+            {!live && <button
               type="button"
               className="call-btn speak"
               onPointerDown={() => {
@@ -1041,7 +1135,7 @@ export function ParlorLiveChat() {
               onClick={() => void tapCallSpeak()}
             >
               {interim ? "Tap to Send" : "Tap to Speak"}
-            </button>
+            </button>}
             <button type="button" className="call-btn" onClick={toggleCallMute}>
               {callMuted ? "Unmute" : "Mute"}
             </button>

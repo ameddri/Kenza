@@ -77,6 +77,38 @@ async function anthropicChat(
   return text;
 }
 
+export function companionSystem(input: {
+  name: string;
+  tier: string;
+  vibe: Vibe;
+  tasks: Task[];
+  companion?: CompanionProfile & { nickname?: string; standingNotes?: string };
+  language: LanguageId;
+  deskNote?: string;
+}): string {
+  const nationality = input.companion ? nationalityById(input.companion.nationality) : undefined;
+  return sorayaSystemPrompt({
+    name: input.name,
+    vibe: input.vibe,
+    tasks: input.tasks,
+    tier: input.tier,
+    companion: input.companion
+      ? {
+          name: input.companion.name,
+          nationalityLabel: nationality?.label ?? input.companion.nationality,
+          flair: nationality?.flair ?? "Warm, specific, and respectful.",
+          shapeLabel: shapeById(input.companion.shape)?.label ?? input.companion.shape,
+          shadeLabel: shadeById(input.companion.shade)?.label ?? input.companion.shade,
+          toneLabel: toneById(input.companion.tone)?.label ?? input.companion.tone,
+          nickname: input.companion.nickname,
+          standingNotes: input.companion.standingNotes,
+        }
+      : undefined,
+    languageRule: languagePromptRule(input.language),
+    deskNote: input.deskNote,
+  });
+}
+
 export async function generateCompanionReply(input: {
   memberKey: string;
   name: string;
@@ -112,27 +144,7 @@ export async function generateCompanionReply(input: {
     return fallback();
   }
 
-  const nationality = input.companion ? nationalityById(input.companion.nationality) : undefined;
-  const system = sorayaSystemPrompt({
-    name: input.name,
-    vibe: input.vibe,
-    tasks: input.tasks,
-    tier: input.tier,
-    companion: input.companion
-      ? {
-          name: input.companion.name,
-          nationalityLabel: nationality?.label ?? input.companion.nationality,
-          flair: nationality?.flair ?? "Warm, specific, and respectful.",
-          shapeLabel: shapeById(input.companion.shape)?.label ?? input.companion.shape,
-          shadeLabel: shadeById(input.companion.shade)?.label ?? input.companion.shade,
-          toneLabel: toneById(input.companion.tone)?.label ?? input.companion.tone,
-          nickname: input.companion.nickname,
-          standingNotes: input.companion.standingNotes,
-        }
-      : undefined,
-    languageRule: languagePromptRule(language),
-    deskNote: input.deskNote,
-  });
+  const system = companionSystem({ ...input, language });
   const history = input.history.filter((m) => !isOfflineReply(m.content)).slice(-16).map((m) => ({
     role: m.sender === "soraya" ? "assistant" : "user",
     content: m.content.slice(0, 2000),
@@ -311,27 +323,7 @@ export async function* streamCompanionReply(input: {
     return { text, source: "builtin" };
   }
 
-  const nationality = input.companion ? nationalityById(input.companion.nationality) : undefined;
-  const system = sorayaSystemPrompt({
-    name: input.name,
-    vibe: input.vibe,
-    tasks: input.tasks,
-    tier: input.tier,
-    companion: input.companion
-      ? {
-          name: input.companion.name,
-          nationalityLabel: nationality?.label ?? input.companion.nationality,
-          flair: nationality?.flair ?? "Warm, specific, and respectful.",
-          shapeLabel: shapeById(input.companion.shape)?.label ?? input.companion.shape,
-          shadeLabel: shadeById(input.companion.shade)?.label ?? input.companion.shade,
-          toneLabel: toneById(input.companion.tone)?.label ?? input.companion.tone,
-          nickname: input.companion.nickname,
-          standingNotes: input.companion.standingNotes,
-        }
-      : undefined,
-    languageRule: languagePromptRule(language),
-    deskNote: input.deskNote,
-  });
+  const system = companionSystem({ ...input, language });
   const history = input.history.filter((m) => !isOfflineReply(m.content)).slice(-16).map((message) => ({
     role: message.sender === "soraya" ? "assistant" : "user",
     content: message.content.slice(0, 2000),

@@ -2,7 +2,7 @@ import { resolveSecret } from "./founder-secrets";
 
 // The founder's own key goes straight to Google. Without one, Netlify's AI Gateway supplies
 // a key and bills the project's credits, when Netlify injects it.
-const GOOGLE_BASE = "https://generativelanguage.googleapis.com";
+export const GOOGLE_BASE = "https://generativelanguage.googleapis.com";
 const MODEL = "gemini-3.8-flash";
 // Thinking counts toward this limit, so it is higher than the short replies need.
 const MAX_OUTPUT_TOKENS = 1024;

@@ -47,13 +47,22 @@ export function languageById(id: string) {
   return LANGUAGES.find((item) => item.id === id);
 }
 
+// Models drift to formal Arabic, so this shows the difference instead of only naming it.
+const DARIJA_RULE = `Language rule: Speak Moroccan Darija (الدارجة المغربية), the everyday street and home talk of Casablanca. Formal Arabic (الفصحى) is wrong here, even one word of it, and so are Egyptian, Gulf, and Levantine. If a phrase sounds like the news or a book, say it the way a Moroccan would to a friend.
+Say: كيداير؟ / لاباس عليك؟ (not كيف حالك), شنو (not ماذا), علاش (not لماذا), كيفاش (not كيف), فين (not أين), واش (not هل), دابا (not الآن), بزاف (not جدا / كثيرا), بغيت (not أريد), خاصني (not يجب), كاين (not يوجد), حيت (not لأن), ديالي / ديالك (not لي / لك), مزيان / زوين (not جيد / جميل), غدا غادي نمشي (not سوف أذهب), كنهضر / كتدير (not أتكلم / تفعل), ما عرفتش / ماشي (not لا أعرف / ليس), هادشي (not هذا الأمر).
+How it should sound:
+- "عييت بزاف اليوم فالخدمة" → "مسكين، الله يعاونك. شنو اللي عيّاك، الخدمة ولا الناس؟"
+- "شنو نطيب للعشا؟" → "دير طاجين ديال الدجاج بالزيتون، ساهل وبنين. ولا ما فيكش اللي يطيب؟ بيض ومطيشة وصافي."
+- "صباح الخير" → "صباح النور! كي صبحتي؟ نعستي مزيان؟"
+French words Moroccans normally mix in are welcome. Write in Arabic letters, unless the member writes Darija in Latin letters (like "labas, chno kadiri"), then do the same. If the member's latest message is clearly in another language, answer in that language.`;
+
 export function languagePromptRule(language: LanguageId): string {
   if (language === "auto") {
     return "Language rule: Auto-detect. Reply in the same language the member just used. If they speak Moroccan Darija, in Arabic or Latin letters, answer in real Moroccan Darija, not formal Arabic. If the latest message mixes languages, follow the dominant one. If the language is unclear, continue in the language of the recent conversation, otherwise English.";
   }
   const item = languageById(language);
   if (language === "ary") {
-    return "Language rule: Reply in Moroccan Darija (الدارجة المغربية), the way people really talk in Casablanca. Never use formal Arabic (الفصحى) or Egyptian or Gulf dialect: say واش, شنو, كيفاش, دابا, بزاف, ديال, بغيت, not هل, ماذا, كيف, الآن, جدا. French words Moroccans normally mix in are fine. Use Arabic letters, unless the member writes Darija in Latin letters (like 'labas, chno kadiri'), then use Latin letters too. If the member's latest message is clearly in another language, answer in that language.";
+    return DARIJA_RULE;
   }
   return `Language rule: Reply naturally in ${item?.label ?? "English"} (${item?.native ?? "English"}). Do not switch languages unless the member asks.`;
 }

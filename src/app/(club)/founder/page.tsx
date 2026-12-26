@@ -13,7 +13,7 @@ type SecretStatus = {
 type SecretName = "GEMINI_API_KEY" | "ELEVENLABS_API_KEY" | "OPENAI_API_KEY" | "XAI_API_KEY";
 
 const FIELDS: { name: SecretName; label: string; hint: string }[] = [
-  { name: "GEMINI_API_KEY", label: "Gemini API Key", hint: "Her brain · free key from Google AI Studio" },
+  { name: "GEMINI_API_KEY", label: "Gemini API Key", hint: "Live voice calls and her brain · free key from Google AI Studio" },
   { name: "ELEVENLABS_API_KEY", label: "ElevenLabs API Key", hint: "Primary voice · eleven_multilingual_v2" },
   { name: "OPENAI_API_KEY", label: "OpenAI API Key", hint: "Optional · GPT conversation and HD voice fallback" },
   { name: "XAI_API_KEY", label: "xAI API Key", hint: "Optional · Grok conversation" },

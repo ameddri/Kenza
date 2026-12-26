@@ -103,6 +103,11 @@ function ensureAnalyser(context: AudioContext): AnalyserNode {
   return analyser;
 }
 
+/** Where live call audio plays, so the light and voice wave follow it too. */
+export function loungeOutput(context: AudioContext): AudioNode {
+  return ensureAnalyser(context);
+}
+
 export function readSpeechAmplitude(): number {
   if (analyser) {
     const data = new Uint8Array(analyser.fftSize);
