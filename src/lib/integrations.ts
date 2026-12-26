@@ -1,4 +1,5 @@
 import { resolveSecret } from "./founder-secrets";
+import { geminiGateway } from "./gemini";
 
 export function stripeConfigured(): boolean {
   return Boolean(process.env.STRIPE_SECRET_KEY?.trim());
@@ -14,11 +15,12 @@ export async function runtimeKeys() {
   return { xai, anthropic, openai, elevenlabs };
 }
 
-export async function aiProvider(): Promise<"xai" | "anthropic" | "openai" | null> {
+export async function aiProvider(): Promise<"xai" | "anthropic" | "openai" | "gemini" | null> {
   const keys = await runtimeKeys();
   if (keys.xai) return "xai";
   if (keys.anthropic) return "anthropic";
   if (keys.openai) return "openai";
+  if (geminiGateway()) return "gemini";
   return null;
 }
 

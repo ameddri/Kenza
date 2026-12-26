@@ -22,6 +22,20 @@ export function founderSecretNames(): FounderSecretName[] {
   return [...KEY_NAMES];
 }
 
+const GATEWAY_URL_NAMES: Partial<Record<FounderSecretName, string>> = {
+  OPENAI_API_KEY: "OPENAI_BASE_URL",
+  XAI_API_KEY: "XAI_BASE_URL",
+  ANTHROPIC_API_KEY: "ANTHROPIC_BASE_URL",
+};
+
+// Netlify fills in these names with gateway keys that the providers themselves refuse.
+// Its base URL next to a key is the sign, so that key is not the founder's own.
+function ownEnvKey(name: FounderSecretName): string | null {
+  const urlName = GATEWAY_URL_NAMES[name];
+  if (urlName && process.env[urlName]?.trim()) return null;
+  return process.env[name]?.trim() || null;
+}
+
 function last4Of(value: string): string {
   return value.slice(-4);
 }
@@ -75,13 +89,13 @@ export async function getFounderSecret(name: FounderSecretName): Promise<string 
 }
 
 export async function resolveSecret(name: FounderSecretName): Promise<string | null> {
-  const fromEnv = process.env[name]?.trim();
+  const fromEnv = ownEnvKey(name);
   if (fromEnv) return fromEnv;
   return getFounderSecret(name);
 }
 
 export async function founderSecretStatus(name: FounderSecretName): Promise<FounderSecretStatus> {
-  const fromEnv = process.env[name]?.trim();
+  const fromEnv = ownEnvKey(name);
   if (fromEnv) {
     return { configured: true, last4: last4Of(fromEnv), source: "environment" };
   }

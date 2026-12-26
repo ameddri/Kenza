@@ -53,4 +53,6 @@ Set these variables in Netlify:
 - `SESSION_SECRET`: a long random text that protects saved API keys. Changing it later makes the saved keys unreadable.
 - `SUPPORT_EMAIL`: shown on the legal pages.
 
+Chat uses Gemini through Netlify's AI Gateway, with no key to add. It spends the project's credits, the same pool that hosting uses, and the free plan pauses the site when they run out. A key saved in **API Keys** is used first.
+
 Set `SITE_PUBLIC` to `yes` only to open the site to everyone. The Stripe webhook is always reachable.

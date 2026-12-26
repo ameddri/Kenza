@@ -1,6 +1,7 @@
 import { aiProvider, runtimeKeys } from "./integrations";
 import { builtinCompanionReply, rewriteSelfAddress, sorayaSystemPrompt } from "./companion";
 import { nationalityById, shadeById, shapeById, toneById, type CompanionProfile } from "./companion-catalog";
+import { geminiChat, streamGemini } from "./gemini";
 import { safetyReply } from "./safety";
 import { languagePromptRule, type LanguageId } from "./languages";
 import type { ChatMessage, Task, Vibe } from "./types";
@@ -146,6 +147,9 @@ export async function generateCompanionReply(input: {
   const live = { temperature: 0.88, max_tokens: 280 };
 
   try {
+    if (provider === "gemini") {
+      return { text: clean(await geminiChat(system, messages, live.temperature)), source: "live" };
+    }
     if (provider === "xai") {
       const text = await chatCompletions(
         "https://api.x.ai/v1/chat/completions",
@@ -168,7 +172,8 @@ export async function generateCompanionReply(input: {
     }
     const text = await anthropicChat(keys.anthropic!, system, messages, live);
     return { text: clean(text), source: "live" };
-  } catch {
+  } catch (error) {
+    console.error("AI reply failed, using a built-in answer:", error instanceof Error ? error.message : error);
     return fallback();
   }
 }
@@ -350,7 +355,9 @@ export async function* streamCompanionReply(input: {
 
   try {
     let raw = "";
-    const sourceStream = provider === "anthropic"
+    const sourceStream = provider === "gemini"
+      ? streamGemini(system, messages)
+      : provider === "anthropic"
       ? streamAnthropic(keys.anthropic!, system, messages)
       : streamOpenAiCompatible(
           provider === "xai" ? "https://api.x.ai/v1/chat/completions" : "https://api.openai.com/v1/chat/completions",
@@ -365,7 +372,8 @@ export async function* streamCompanionReply(input: {
     const text = clean(raw.trim());
     if (!text) throw new Error("Empty AI response");
     return { text, source: "live" };
-  } catch {
+  } catch (error) {
+    console.error("AI reply failed, using a built-in answer:", error instanceof Error ? error.message : error);
     const text = fallbackText();
     yield* streamWords(text);
     return { text, source: "builtin" };
@@ -409,7 +417,9 @@ Return ONLY JSON with keys summary (string), priorities (array of 3 strings), mo
 
   try {
     let raw = "";
-    if (provider === "anthropic") {
+    if (provider === "gemini") {
+      raw = await geminiChat("Return JSON only.", [{ role: "user", content: prompt }]);
+    } else if (provider === "anthropic") {
       raw = await anthropicChat(keys.anthropic!, "Return JSON only.", [
         { role: "user", content: prompt },
       ]);
