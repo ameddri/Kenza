@@ -5,8 +5,8 @@ import { DEFAULT_LOOK, type SignatureLookId } from "./portrait";
 export const LOOK_VOICES: Record<SignatureLookId, { studio: string; standard: string }> = {
   // Zoey: deep, slow, confident. Lily: velvety.
   burgundy: { studio: "ROkSP7oeR0SRS2aHJXMo", standard: "pFZP5JQG7iQjIQuC4Bku" },
-  // The Velvet Voice: smooth and calm. Sarah: warm and mature.
-  black: { studio: "hSIdqUQpJ3P5j491RTsh", standard: "EXAVITQu4vr4xnSDxMaL" },
+  // Simone: smooth, warm and charming. Sarah: warm and mature.
+  black: { studio: "UUJQxu3AfJfGXcYQ8nSu", standard: "EXAVITQu4vr4xnSDxMaL" },
   // Zineb: soft Moroccan voice. Matilda: warm alto.
   arabian: { studio: "OkvscQPiKDkzin6sa2HL", standard: "XrExE9yKIg1WjnnlVkGX" },
 };
