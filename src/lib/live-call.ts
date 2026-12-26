@@ -1,3 +1,4 @@
+import type { VoiceOutlet } from "./avatar-video";
 import { getLoungeAudioContext, loungeOutput, resumeLoungeAudio } from "./lounge-voice";
 
 const SOCKET =
@@ -35,7 +36,12 @@ export type LiveEvents = {
   onEnd: (reason: string) => void;
 };
 
-export type LiveCall = { setMuted: (muted: boolean) => void; close: () => void };
+export type LiveCall = {
+  setMuted: (muted: boolean) => void;
+  /** Send her voice through the live video instead of the speaker, from her next sentence on. */
+  setOutlet: (outlet: VoiceOutlet | null) => void;
+  close: () => void;
+};
 
 export function toBase64(samples: Int16Array): string {
   const bytes = new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength);
@@ -81,6 +87,9 @@ export async function openLiveCall(pass: { token: string; model: string }, event
   let heard = "";
   let said = "";
   let playAt = 0;
+  let outlet: VoiceOutlet | null = null;
+  let turnOutlet: VoiceOutlet | null = null;
+  let turnOpen = false;
   const playing = new Set<AudioBufferSourceNode>();
   let source: MediaStreamAudioSourceNode | null = null;
   let worklet: AudioWorkletNode | null = null;
@@ -125,6 +134,21 @@ export async function openLiveCall(pass: { token: string; model: string }, event
       playing.delete(node);
       if (!playing.size) events.onSpeaking(false);
     };
+  }
+
+  function voice(data: string) {
+    // One turn stays on one path, so switching never cuts a sentence in half.
+    if (!turnOpen) {
+      turnOpen = true;
+      turnOutlet = outlet;
+    }
+    if (turnOutlet?.alive) turnOutlet.push(data);
+    else play(data);
+  }
+
+  function endVoice() {
+    if (turnOpen && turnOutlet?.alive) turnOutlet.endTurn();
+    turnOpen = false;
   }
 
   function finishTurn() {
@@ -174,6 +198,7 @@ export async function openLiveCall(pass: { token: string; model: string }, event
             setupComplete?: unknown;
             serverContent?: {
               interrupted?: boolean;
+              generationComplete?: boolean;
               turnComplete?: boolean;
               inputTranscription?: { text?: string };
               outputTranscription?: { text?: string };
@@ -193,14 +218,19 @@ export async function openLiveCall(pass: { token: string; model: string }, event
             heard += content.inputTranscription.text;
             events.onHeard(heard.trim());
           }
-          if (content.interrupted) hush();
+          if (content.interrupted) {
+            hush();
+            if (turnOutlet?.alive) turnOutlet.interrupt();
+            turnOpen = false;
+          }
           for (const part of content.modelTurn?.parts ?? []) {
-            if (part.inlineData?.data && !part.thought) play(part.inlineData.data);
+            if (part.inlineData?.data && !part.thought) voice(part.inlineData.data);
           }
           if (content.outputTranscription?.text) {
             said += content.outputTranscription.text;
             events.onSaid(said.trim());
           }
+          if (content.generationComplete || content.turnComplete) endVoice();
           if (content.turnComplete) finishTurn();
         }).catch(() => undefined);
       };
@@ -233,6 +263,9 @@ export async function openLiveCall(pass: { token: string; model: string }, event
         track.enabled = !next;
       });
       if (next) send({ realtimeInput: { audioStreamEnd: true } });
+    },
+    setOutlet(next) {
+      outlet = next;
     },
     close,
   };

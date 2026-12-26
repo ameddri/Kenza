@@ -2,6 +2,7 @@ import { companionSystem } from "@/lib/ai";
 import { requireMember } from "@/lib/auth";
 import { loadCompanionWindow } from "@/lib/companion-windows";
 import { sql } from "@/lib/db";
+import { resolveSecret } from "@/lib/founder-secrets";
 import { GOOGLE_BASE, geminiConnection } from "@/lib/gemini";
 import { error, json, rateLimit, readJson } from "@/lib/http";
 import { isLanguageId } from "@/lib/languages";
@@ -67,5 +68,9 @@ ${recent ? `\nWhat you two said recently, oldest first. Use it as memory, don't 
     console.error("Live voice failed to start:", detail);
     return error(user.role === "founder" ? `Live voice failed: ${detail}` : "Live voice is unavailable", 502);
   }
-  return json({ token: data.name, model: setup.model, minutes });
+  const video =
+    user.role === "founder" &&
+    Boolean(await resolveSecret("LEMONSLICE_API_KEY")) &&
+    Boolean(await resolveSecret("DAILY_API_KEY"));
+  return json({ token: data.name, model: setup.model, minutes, video });
 }

@@ -33,6 +33,7 @@ import {
   transcribeRecording,
   type SpeechRecognitionLike,
 } from "@/lib/parlor-speech";
+import { openAvatarVideo, type AvatarPass, type AvatarVideo } from "@/lib/avatar-video";
 import { openLiveCall, type LiveCall } from "@/lib/live-call";
 import { safetyReply } from "@/lib/safety";
 import type { ChatMessage, CompanionWindow, Vibe } from "@/lib/types";
@@ -92,6 +93,12 @@ export function ParlorLiveChat() {
   const callActiveRef = useRef(false);
   const liveRef = useRef<LiveCall | null>(null);
   const [live, setLive] = useState(false);
+  const avatarRef = useRef<AvatarVideo | null>(null);
+  const avatarRunRef = useRef(0);
+  const avatarVideoRef = useRef<HTMLVideoElement>(null);
+  const [videoReady, setVideoReady] = useState(false);
+  const [videoState, setVideoState] = useState<"off" | "starting" | "on">("off");
+  const [avatarStream, setAvatarStream] = useState<MediaStream | null>(null);
   const callMutedRef = useRef(false);
   const speakingRef = useRef(false);
   const busyRef = useRef(false);
@@ -178,6 +185,13 @@ export function ParlorLiveChat() {
     video.onloadedmetadata = play;
     play();
   }, [cameraOn, inCall]);
+
+  useEffect(() => {
+    const video = avatarVideoRef.current;
+    if (!video || !avatarStream) return;
+    video.srcObject = avatarStream;
+    void video.play().catch(() => undefined);
+  }, [avatarStream]);
 
   useEffect(() => {
     return () => {
@@ -819,7 +833,68 @@ export function ParlorLiveChat() {
     await beginTalking();
   }
 
+  function stopVideo() {
+    avatarRunRef.current += 1;
+    liveRef.current?.setOutlet(null);
+    const video = avatarRef.current;
+    avatarRef.current = null;
+    setAvatarStream(null);
+    setVideoState("off");
+    video?.close();
+  }
+
+  async function toggleVideo() {
+    if (videoState !== "off") {
+      stopVideo();
+      return;
+    }
+    const run = (avatarRunRef.current += 1);
+    const current = () => run === avatarRunRef.current && Boolean(liveRef.current);
+    setVideoState("starting");
+    setMicNote("Her video is starting. The first time takes a little longer.");
+    try {
+      const pass = await api<AvatarPass>("/api/live/video", {
+        method: "POST",
+        body: JSON.stringify({ companionId: companionIdRef.current || undefined }),
+      });
+      if (!current()) {
+        // Hung up while it was starting: stop the meter.
+        void api("/api/live/video", { method: "DELETE", body: JSON.stringify({ sessionId: pass.sessionId }) }).catch(() => undefined);
+        return;
+      }
+      const video = await openAvatarVideo(pass, {
+        onStream: (stream) => {
+          if (!stream || current()) setAvatarStream(stream);
+        },
+        onSpeaking: (value) => {
+          if (!current()) return;
+          speakingRef.current = value;
+          setSpeaking(value);
+          setCallStatus(value ? "speaking" : "listening");
+        },
+        onEnd: (reason) => {
+          if (!current()) return;
+          stopVideo();
+          setMicNote(reason === "time" ? "Video time is up. She's still on the line." : `${reason}. She's still on the line.`);
+        },
+      });
+      if (!current()) {
+        video.close();
+        return;
+      }
+      avatarRef.current = video;
+      liveRef.current?.setOutlet(video);
+      setVideoState("on");
+      setMicNote("");
+    } catch (err) {
+      if (run !== avatarRunRef.current) return;
+      stopVideo();
+      setMicNote(err instanceof Error ? err.message : "Her video could not start");
+    }
+  }
+
   function closeLive() {
+    if (avatarRunRef.current) stopVideo();
     const call = liveRef.current;
     liveRef.current = null;
     setLive(false);
@@ -841,7 +916,7 @@ export function ParlorLiveChat() {
   /** The live line: she hears and answers directly. False means use the turn-by-turn call instead. */
   async function startLive(current: () => boolean): Promise<boolean> {
     try {
-      const pass = await api<{ token: string; model: string }>("/api/live/start", {
+      const pass = await api<{ token: string; model: string; video?: boolean }>("/api/live/start", {
         method: "POST",
         body: JSON.stringify({ companionId: companionIdRef.current || undefined, language: languageRef.current }),
       });
@@ -889,6 +964,7 @@ export function ParlorLiveChat() {
       }
       liveRef.current = call;
       setLive(true);
+      setVideoReady(Boolean(pass.video));
       call.setMuted(callMutedRef.current);
       setCallStatus("listening");
       setCallCaption("Listening…");
@@ -1100,9 +1176,11 @@ export function ParlorLiveChat() {
               getAmplitude={readSpeechAmplitude}
               alt={`${companionName} on a live call`}
             />
+            {avatarStream && <video ref={avatarVideoRef} className="parlor-avatar-video" autoPlay playsInline />}
             <div className="parlor-call-top">
               <span className="parlor-speak-pill">{callStatus === "speaking" || speaking ? "Speaking…" : callStatus === "thinking" ? "Thinking…" : callMuted ? "Mic muted" : "Listening…"}</span>
               <strong className="serif">{companionName}</strong>
+              <span className="parlor-ai-tag">AI character</span>
               {languagePicker}
             </div>
             {cameraOn ? (
@@ -1142,6 +1220,11 @@ export function ParlorLiveChat() {
             <button type="button" className="call-btn" onClick={() => void toggleCamera()}>
               {cameraOn ? "Camera On" : "Camera Off"}
             </button>
+            {live && videoReady && (
+              <button type="button" className="call-btn" onClick={() => void toggleVideo()}>
+                {videoState === "on" ? "Stop Her Video" : videoState === "starting" ? "Starting…" : "See Her Live"}
+              </button>
+            )}
             <button type="button" className="call-btn end" onClick={hangUpInternal}>
               Hang Up
             </button>

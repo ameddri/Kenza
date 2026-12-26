@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 import { ensureDb, sql, sqlOne } from "./db";
 
 const scrypt = promisify(scryptCb);
-const KEY_NAMES = ["GEMINI_API_KEY", "ELEVENLABS_API_KEY", "OPENAI_API_KEY", "XAI_API_KEY", "ANTHROPIC_API_KEY"] as const;
+const KEY_NAMES = ["GEMINI_API_KEY", "ELEVENLABS_API_KEY", "OPENAI_API_KEY", "XAI_API_KEY", "ANTHROPIC_API_KEY", "LEMONSLICE_API_KEY", "DAILY_API_KEY"] as const;
 const STORE_KEY = "founder_secrets_wrap_key";
 
 export type FounderSecretName = (typeof KEY_NAMES)[number];

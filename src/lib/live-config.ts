@@ -5,6 +5,8 @@ export const LIVE_MODEL = "gemini-live-1";
 // A call ends itself, so a forgotten phone can't run up the bill.
 export const LIVE_MEMBER_MINUTES = 5;
 export const LIVE_FOUNDER_MINUTES = 15;
+// Her moving picture is paid by the minute, so each showing is short.
+export const AVATAR_VIDEO_MINUTES = 5;
 
 // Google's built-in voices, picked to suit each portrait.
 const LIVE_VOICES: Record<SignatureLookId, string> = {

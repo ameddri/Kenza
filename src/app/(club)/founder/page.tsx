@@ -10,10 +10,12 @@ type SecretStatus = {
   source: "dashboard" | "environment" | null;
 };
 
-type SecretName = "GEMINI_API_KEY" | "ELEVENLABS_API_KEY" | "OPENAI_API_KEY" | "XAI_API_KEY";
+type SecretName = "GEMINI_API_KEY" | "LEMONSLICE_API_KEY" | "DAILY_API_KEY" | "ELEVENLABS_API_KEY" | "OPENAI_API_KEY" | "XAI_API_KEY";
 
 const FIELDS: { name: SecretName; label: string; hint: string }[] = [
   { name: "GEMINI_API_KEY", label: "Gemini API Key", hint: "Live voice calls and her brain · free key from Google AI Studio" },
+  { name: "LEMONSLICE_API_KEY", label: "LemonSlice API Key", hint: "Her live video · paid by the minute" },
+  { name: "DAILY_API_KEY", label: "Daily API Key", hint: "Carries her live video · free account at daily.co" },
   { name: "ELEVENLABS_API_KEY", label: "ElevenLabs API Key", hint: "Primary voice · eleven_multilingual_v2" },
   { name: "OPENAI_API_KEY", label: "OpenAI API Key", hint: "Optional · GPT conversation and HD voice fallback" },
   { name: "XAI_API_KEY", label: "xAI API Key", hint: "Optional · Grok conversation" },
@@ -30,6 +32,8 @@ export default function FounderPage() {
   const [secrets, setSecrets] = useState<Partial<Record<SecretName, SecretStatus>>>({});
   const [drafts, setDrafts] = useState<Record<SecretName, string>>({
     GEMINI_API_KEY: "",
+    LEMONSLICE_API_KEY: "",
+    DAILY_API_KEY: "",
     ELEVENLABS_API_KEY: "",
     OPENAI_API_KEY: "",
     XAI_API_KEY: "",
