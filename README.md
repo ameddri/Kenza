@@ -40,3 +40,16 @@ If no founder password hash is stored yet, the founder entrance shows a one-time
 A signed-in founder can paste ElevenLabs, OpenAI, and xAI keys in **API Keys**. Those values are encrypted in the club database and never returned to the browser. Environment keys still win when they are set.
 
 `KENZA_FOUNDER_KEY` still works as a founder sign-in secret when it is configured. The founder dashboard is not available without a founder sign-in.
+
+## Hosting on Netlify
+
+`netlify.toml` holds the build settings. Create a database from the project's Database menu, which sets `NETLIFY_DB_URL`; `DATABASE_URL` wins if both are set. The build runs the migrations.
+
+Set these variables in Netlify:
+
+- `SITE_PASSWORD`: visitors need it while the site is private. With none set, the site answers "not open yet".
+- `KENZA_FOUNDER_KEY`: the founder's sign-in password on this host.
+- `SESSION_SECRET`: a long random text that protects saved API keys. Changing it later makes the saved keys unreadable.
+- `SUPPORT_EMAIL`: shown on the legal pages.
+
+Set `SITE_PUBLIC` to `yes` only to open the site to everyone. The Stripe webhook is always reachable.
