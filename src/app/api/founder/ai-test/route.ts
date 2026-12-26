@@ -1,5 +1,5 @@
 import { requireFounder } from "@/lib/auth";
-import { geminiChat, geminiConnection } from "@/lib/gemini";
+import { geminiAnswer, geminiConnection } from "@/lib/gemini";
 import { error, json, rateLimit } from "@/lib/http";
 import { languagePromptRule } from "@/lib/languages";
 import { NextResponse } from "next/server";
@@ -11,11 +11,11 @@ export async function POST() {
   const connection = await geminiConnection();
   if (!connection) return error("No AI is connected. Paste a Gemini key above and save it.", 503);
   try {
-    const reply = await geminiChat(`You are Soraya. One short sentence. ${languagePromptRule("ary")}`, [
+    const { text: reply, via } = await geminiAnswer(`You are Soraya. One short sentence. ${languagePromptRule("ary")}`, [
       { role: "user", content: "لاباس؟ شنو كتعجبك فالمغرب؟" },
     ]);
-    return json({ reply, via: connection.via });
+    return json({ reply, via });
   } catch (err) {
-    return error(`Not working (${connection.via}): ${err instanceof Error ? err.message : "unknown error"}`, 502);
+    return error(err instanceof Error ? err.message : "The brain test failed", 502);
   }
 }
