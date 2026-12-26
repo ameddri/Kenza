@@ -43,7 +43,7 @@ A signed-in founder can paste ElevenLabs, OpenAI, and xAI keys in **API Keys**. 
 
 ## Hosting on Netlify
 
-`netlify.toml` holds the build settings. Create a database from the project's Database menu, which sets `NETLIFY_DB_URL`; `DATABASE_URL` wins if both are set. The build runs the migrations.
+`netlify.toml` holds the build settings. The `@netlify/database` package makes Netlify create the database on deploy and set `NETLIFY_DB_URL`; `DATABASE_URL` wins if both are set. The build runs the migrations.
 
 Set these variables in Netlify:
 

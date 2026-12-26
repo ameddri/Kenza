@@ -16,7 +16,11 @@ export async function sql<T = Record<string, unknown>>(
   params: unknown[] = [],
 ): Promise<T[]> {
   if (databaseUrl !== "") {
-    cache.dbPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
+    if (!cache.dbPool) {
+      cache.dbPool = new pg.Pool({ connectionString: databaseUrl, max: 5 });
+      // The database sleeps when idle and drops its connections. Without this, that crashes the app.
+      cache.dbPool.on("error", (error) => console.error("Idle database connection closed:", error.message));
+    }
     return (await cache.dbPool.query(text, params)).rows as T[];
   }
   const building =
