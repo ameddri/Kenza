@@ -15,7 +15,7 @@ export default function TermsPage() {
         <p>You must be 18 or older to join. We may close any account that belongs to someone younger.</p>
       </Section>
       <Section title="Price and free trial">
-        <p>Founding Member is US$19 a month. Inner Circle is US$29 a month. Your first membership starts with a 5-day free trial, one per person, and you add a card when you start. When the trial ends, your card is charged and the plan renews every month until you cancel.</p>
+        <p>Membership is US$9.99 a month and includes everything in the club. Your first membership starts with a 5-day free trial, one per person, and you add a card when you start. When the trial ends, your card is charged and the plan renews every month until you cancel.</p>
       </Section>
       <Section title="Cancelling">
         <p>Cancel any time on your <Link href="/account" className="gold">account page</Link>. If you cancel during the trial, you are not charged. If you cancel later, you keep access until the end of the month you paid for. See <Link href="/refunds" className="gold">Refunds</Link>.</p>

@@ -170,11 +170,11 @@ export type CompanionProfile = {
 
 export const DEFAULT_COMPANION: CompanionProfile = {
   name: "Soraya",
-  nationality: "french",
+  nationality: "moroccan",
   shape: "soft-classic",
   shade: "warm-beige",
   tone: "warm",
-  look: "burgundy",
+  look: "arabian",
 };
 
 export function nationalityById(id: string): Nationality | undefined {

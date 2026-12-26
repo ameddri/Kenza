@@ -707,7 +707,7 @@ export default function LoungePage() {
               key={item.id}
               className={`chip ${vibe === item.id ? "active" : ""}`}
               disabled={locked}
-              title={locked ? "Inner Circle unlocks every mood" : item.hint}
+              title={locked ? "Membership unlocks every mood" : item.hint}
               onClick={() => {
                 setVibe(item.id);
                 void persistPrefs({ vibe: item.id });
@@ -899,7 +899,7 @@ export default function LoungePage() {
                   type="button"
                   className={`chip ${vibe === item.id ? "active" : ""}`}
                   disabled={locked}
-                  title={locked ? "Inner Circle unlocks every mood" : item.hint}
+                  title={locked ? "Membership unlocks every mood" : item.hint}
                   onClick={() => setVibe(item.id)}
                 >
                   {item.label}

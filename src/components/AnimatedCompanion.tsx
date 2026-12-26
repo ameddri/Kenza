@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { lookById, portraitHdSrc, type SignatureLookId } from "@/lib/portrait";
+import { DEFAULT_LOOK, lookById, portraitHdSrc, type SignatureLookId } from "@/lib/portrait";
 
 // The portrait itself is never redrawn. Life comes from slow camera movement, flickering
 // light, drifting embers, and light that follows her voice.
@@ -65,7 +65,7 @@ export function AnimatedCompanion({
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
-    const flames = FLAMES[lookById(look ?? "")?.id ?? "burgundy"];
+    const flames = FLAMES[lookById(look ?? "")?.id ?? DEFAULT_LOOK];
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     let width = 0;

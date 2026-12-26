@@ -15,7 +15,7 @@ const cormorant = Cormorant_Garamond({
 
 export const metadata: Metadata = {
   title: "Kenza Club",
-  description: "An AI companion club for conversation, laughs, games, and a calmer day.",
+  description: "The AI friend who speaks Darija, French and English. Chat, talk, play and plan your day.",
 };
 
 export default function RootLayout({

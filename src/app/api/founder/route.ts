@@ -1,5 +1,6 @@
 import { requireFounder } from "@/lib/auth";
 import { foundingStats } from "@/lib/club";
+import { PLAN_CENTS } from "@/lib/membership";
 import { sql, sqlOne } from "@/lib/db";
 import { json } from "@/lib/http";
 import { integrationStatus } from "@/lib/integrations";
@@ -28,7 +29,7 @@ export async function GET() {
     totalMembers: Number(members?.n ?? 0),
     foundingMembers: foundingN,
     innerMembers: innerN,
-    estimatedMrr: foundingN * 19 + innerN * 29,
+    estimatedMrr: Math.round((foundingN + innerN) * PLAN_CENTS) / 100,
     remainingSpots: founding.remaining,
     waitlist: waitlist.map((w) => ({ email: w.email, createdAt: String(w.created_at) })),
     integrations,

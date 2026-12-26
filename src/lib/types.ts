@@ -117,7 +117,7 @@ export function hasClubAccess(user: {
 }
 
 export function tierLabel(tier: string): string {
-  if (tier === "inner") return "Inner Circle";
+  if (tier === "inner") return "Member";
   if (tier === "founding") return "Founding Member";
   return "Guest";
 }

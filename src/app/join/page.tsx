@@ -1,20 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import { AgeConfirm } from "@/components/AgeConfirm";
 import { AiNotice, SiteFooter } from "@/components/SiteFooter";
 import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/client";
+import { PLAN_PRICE } from "@/lib/membership";
 import type { PublicUser } from "@/lib/types";
 import { hasClubAccess } from "@/lib/types";
 
 function JoinForm() {
   const router = useRouter();
-  const params = useSearchParams();
-  const initialTier = params.get("tier") === "inner" ? "inner" : "founding";
-  const [tier, setTier] = useState<"founding" | "inner">(initialTier);
   const [user, setUser] = useState<PublicUser | null>(null);
   const [trial, setTrial] = useState(true);
   const [stripeReady, setStripeReady] = useState(false);
@@ -60,7 +58,7 @@ function JoinForm() {
       await ensureAccount();
       const data = await api<{ mode: string; url?: string }>("/api/checkout", {
         method: "POST",
-        body: JSON.stringify({ tier, ageConfirmed: true }),
+        body: JSON.stringify({ ageConfirmed: true }),
       });
       if (data.url) window.location.href = data.url;
       else setError("Checkout did not return a payment page");
@@ -88,9 +86,8 @@ function JoinForm() {
     }
   }
 
-  const price = tier === "inner" ? "$29/mo" : "$19/mo";
-  const priceLine = trial ? `5-day free trial, then ${price}` : `${price}, charged today`;
-  const actionLabel = busy ? "Preparing…" : trial ? "Start 5-day free trial" : `Rejoin for ${price}`;
+  const priceLine = trial ? `5-day free trial, then ${PLAN_PRICE}` : `${PLAN_PRICE}, charged today`;
+  const actionLabel = busy ? "Preparing…" : trial ? "Start 5-day free trial" : `Rejoin for ${PLAN_PRICE}`;
 
   return (
     <div className="shell" style={{ display: "grid", placeItems: "center", padding: 20 }}>
@@ -99,21 +96,17 @@ function JoinForm() {
           <Avatar size={56} />
           <div>
             <div className="serif" style={{ fontSize: 32 }}>A seat with Soraya</div>
-            <div className="muted">Founding Circle, kept intentionally small.</div>
+            <div className="muted">One plan. Everything included.</div>
           </div>
         </div>
-        <div style={{ display: "flex", gap: 8, margin: "20px 0" }}>
-          <button className={`chip ${tier === "founding" ? "active" : ""}`} onClick={() => setTier("founding")}>Founding · $19</button>
-          <button className={`chip ${tier === "inner" ? "active" : ""}`} onClick={() => setTier("inner")}>Inner Circle · $29</button>
-        </div>
-        <p className="gold" style={{ marginTop: 0 }}>{priceLine}</p>
+        <p className="gold" style={{ marginTop: 20 }}>{priceLine}</p>
         <p className="muted">
           {trial
             ? "Your card is saved at checkout. Billing starts after 5 days and repeats monthly unless you cancel on your account page."
             : "You already used your free trial, so your card is charged today and every month until you cancel on your account page."}
         </p>
         <AiNotice />
-        <p className="muted">Kenza Club is for adults 18 and older. Conversation stays romantic, tasteful, and never explicit.</p>
+        <p className="muted">Kenza Club is for adults 18 and older. Conversation stays friendly, respectful, and never explicit.</p>
         {!stripeReady && (
           <p className="muted">Trial checkout opens once payment is connected. Until then, leave your email on the waitlist.</p>
         )}
@@ -131,7 +124,7 @@ function JoinForm() {
         )}
         {user && stripeReady && (
           <div style={{ display: "grid", gap: 12 }}>
-            <p className="muted">Signed in as {user.email}. Choose your circle.</p>
+            <p className="muted">Signed in as {user.email}. You can start below.</p>
             {error && <p style={{ color: "var(--danger)", margin: 0 }}>{error}</p>}
             <button className="btn btn-gold" disabled={busy || !ageOk} onClick={() => checkout()}>{actionLabel}</button>
           </div>

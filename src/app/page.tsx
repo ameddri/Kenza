@@ -1,24 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { AgeConfirm } from "@/components/AgeConfirm";
 import { AiNotice, SiteFooter } from "@/components/SiteFooter";
 import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/client";
+import { PLAN_PRICE } from "@/lib/membership";
 import { SIGNATURE_LOOKS } from "@/lib/portrait";
 
 export default function LandingPage() {
-  const [remaining, setRemaining] = useState(500);
   const [email, setEmail] = useState("");
   const [waitMsg, setWaitMsg] = useState("");
   const [ageOk, setAgeOk] = useState(false);
-
-  useEffect(() => {
-    api<{ founding: { remaining: number } }>("/api/club")
-      .then((data) => setRemaining(data.founding.remaining))
-      .catch(() => undefined);
-  }, []);
 
   async function joinWaitlist(event: FormEvent) {
     event.preventDefault();
@@ -52,27 +46,24 @@ export default function LandingPage() {
       <section className="hero-grid" style={{ maxWidth: 1120, margin: "0 auto", padding: "28px 20px 16px" }}>
         <div className="fade-up hero-copy">
           <p className="gold founding-kicker">
-            Founding Circle — Limited to 500 Members
+            الدارجة · Français · English
           </p>
           <h1 className="serif" style={{ fontSize: "clamp(40px, 6.4vw, 68px)", lineHeight: 0.94, margin: "12px 0 14px" }}>
-            Your private circle for conversation, laughs, games, and a calmer day.
+            The AI friend who speaks Darija, French and English.
           </h1>
           <p className="muted" style={{ fontSize: 18, maxWidth: 560, lineHeight: 1.6 }}>
-            Soraya is an AI companion who keeps a warm seat for you: late conversation, a little mischief, and a planner that treats your day like it matters.
+            Talk to Soraya about your day, in the language you speak at home. She chats, jokes, plays games, and helps you plan tomorrow.
           </p>
           <AiNotice />
           <p className="gold" style={{ marginTop: 16, letterSpacing: "0.04em" }}>
-            Start with a 5-day free trial. Billing begins after 5 days unless you cancel.
+            Free for 5 days, then {PLAN_PRICE} (US). Cancel any time.
           </p>
           <p className="muted" style={{ marginTop: 10, fontSize: 14 }}>
-            Adults 18+ only. Romance stays tasteful, never explicit.
+            Adults 18+ only. Always respectful, never explicit.
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 28 }}>
             <Link href="/join" className="btn btn-gold">Start 5-day free trial</Link>
           </div>
-          <p className="muted" style={{ marginTop: 18, fontSize: 14 }}>
-            {remaining} founding seats remain.
-          </p>
         </div>
         <div className="fade-up hero-looks">
           <p className="gold" style={{ letterSpacing: "0.16em", fontSize: 12, margin: "0 0 14px" }}>THREE SIGNATURE LOOKS</p>
@@ -103,35 +94,20 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section style={{ maxWidth: 1120, margin: "0 auto", padding: "40px 20px", display: "grid", gap: 18 }}>
-        <h2 className="serif" style={{ fontSize: 40, margin: 0 }}>Two ways in</h2>
-        <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
-          <article className="card" style={{ padding: 24 }}>
-            <p className="gold" style={{ letterSpacing: "0.16em", fontSize: 12 }}>FOUNDING MEMBER</p>
-            <h3 className="serif" style={{ fontSize: 36, margin: "8px 0" }}>$19<span style={{ fontSize: 18 }}>/mo</span></h3>
-            <p className="gold" style={{ marginTop: 0 }}>5-day free trial, then $19/mo</p>
-            <ul className="muted" style={{ lineHeight: 1.8, paddingLeft: 18 }}>
-              <li>Soraya AI Companion Chat</li>
-              <li>Design Your Companion customizer</li>
-              <li>Full Game Parlor</li>
-              <li>Daily Planner & Virtual Assistant</li>
-              <li>Founding Member numbered badge</li>
-            </ul>
-            <Link href="/join?tier=founding" className="btn btn-ghost" style={{ marginTop: 12 }}>Start Founding trial</Link>
-          </article>
-          <article className="card" style={{ padding: 24, borderColor: "rgba(212,180,131,0.5)" }}>
-            <p className="gold" style={{ letterSpacing: "0.16em", fontSize: 12 }}>INNER CIRCLE</p>
-            <h3 className="serif" style={{ fontSize: 36, margin: "8px 0" }}>$29<span style={{ fontSize: 18 }}>/mo</span></h3>
-            <p className="gold" style={{ marginTop: 0 }}>5-day free trial, then $29/mo</p>
-            <ul className="muted" style={{ lineHeight: 1.8, paddingLeft: 18 }}>
-              <li>Everything in Founding Member</li>
-              <li>All 4 Companion Mood Modes</li>
-              <li>Plan My Day schedule builder</li>
-              <li>Priority Perks and VIP leaderboard flair</li>
-            </ul>
-            <Link href="/join?tier=inner" className="btn btn-gold" style={{ marginTop: 12 }}>Start Inner Circle trial</Link>
-          </article>
-        </div>
+      <section style={{ maxWidth: 560, margin: "0 auto", padding: "40px 20px", display: "grid", gap: 18 }}>
+        <h2 className="serif" style={{ fontSize: 40, margin: 0, textAlign: "center" }}>One plan. Everything included.</h2>
+        <article className="card" style={{ padding: 24, borderColor: "rgba(212,180,131,0.5)" }}>
+          <h3 className="serif" style={{ fontSize: 44, margin: "4px 0" }}>$9.99<span style={{ fontSize: 18 }}>/mo US</span></h3>
+          <p className="gold" style={{ marginTop: 0 }}>5-day free trial first</p>
+          <ul className="muted" style={{ lineHeight: 1.8, paddingLeft: 18 }}>
+            <li>Chat and voice calls with Soraya</li>
+            <li>Darija, French, English, and more</li>
+            <li>Every mood, and a companion you design yourself</li>
+            <li>Games, daily planner, and Plan My Day</li>
+          </ul>
+          <Link href="/join" className="btn btn-gold" style={{ marginTop: 12 }}>Start 5-day free trial</Link>
+          <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>Daily limits on messages and voice keep it fair for everyone.</p>
+        </article>
       </section>
 
       <section id="waitlist" style={{ maxWidth: 720, margin: "0 auto", padding: "10px 20px 80px" }}>

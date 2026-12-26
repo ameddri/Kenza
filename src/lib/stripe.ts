@@ -10,13 +10,9 @@ export function getStripe(): Stripe | null {
   return client;
 }
 
-export function priceIdFor(tier: "founding" | "inner"): string | null {
-  if (tier === "founding") return process.env.STRIPE_PRICE_FOUNDING?.trim() || null;
-  return process.env.STRIPE_PRICE_INNER?.trim() || null;
-}
-
-export function amountFor(tier: "founding" | "inner"): number {
-  return tier === "inner" ? 2900 : 1900;
+// A new name on purpose: STRIPE_PRICE_INNER may still point at the old $29 price.
+export function planPriceId(): string | null {
+  return process.env.STRIPE_PRICE_MEMBER?.trim() || null;
 }
 
 export function subscriptionStatusOf(

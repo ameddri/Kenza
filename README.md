@@ -13,7 +13,7 @@ The app uses Postgres when `DATABASE_URL` is set, and a local PGlite database ot
 
 ## Membership
 
-New members start a 5-day free trial through Stripe Checkout, then continue at $19/mo for Founding Member or $29/mo for Inner Circle unless they cancel. Membership access opens when the Stripe subscription is `trialing` or `active`. Join, trial checkout, and the waitlist all require an 18+ confirmation.
+New members start a 5-day free trial through Stripe Checkout, then continue at $9.99/mo (US) unless they cancel. There is one plan, set in `src/lib/membership.ts`. `STRIPE_PRICE_MEMBER` is optional and must match that price. Membership access opens when the Stripe subscription is `trialing` or `active`. Join, trial checkout, and the waitlist all require an 18+ confirmation.
 
 Each account gets one free trial. Someone who comes back after cancelling is charged at checkout, and the join page says so.
 

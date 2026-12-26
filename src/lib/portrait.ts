@@ -2,6 +2,12 @@ export const PORTRAIT_CACHE = "looks-20261224b";
 
 export const SIGNATURE_LOOKS = [
   {
+    id: "arabian",
+    label: "Beige & Emerald Green",
+    hint: "Arabian Couture",
+    src: `/soraya-arabian.jpg?v=${PORTRAIT_CACHE}`,
+  },
+  {
     id: "burgundy",
     label: "Burgundy Satin",
     hint: "Signature Evening",
@@ -13,17 +19,11 @@ export const SIGNATURE_LOOKS = [
     hint: "Midnight Couture",
     src: `/soraya-black.jpg?v=${PORTRAIT_CACHE}`,
   },
-  {
-    id: "arabian",
-    label: "Beige & Emerald Green",
-    hint: "Arabian Couture",
-    src: `/soraya-arabian.jpg?v=${PORTRAIT_CACHE}`,
-  },
 ] as const;
 
 export type SignatureLookId = (typeof SIGNATURE_LOOKS)[number]["id"];
 
-export const DEFAULT_LOOK: SignatureLookId = "burgundy";
+export const DEFAULT_LOOK: SignatureLookId = "arabian";
 
 export function isSignatureLook(value: string): value is SignatureLookId {
   return SIGNATURE_LOOKS.some((item) => item.id === value);

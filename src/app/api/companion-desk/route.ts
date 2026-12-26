@@ -89,7 +89,7 @@ export async function PATCH(request: Request) {
       if (typeof body.language === "string" || typeof body.vibe === "string") {
         const vibe = typeof body.vibe === "string" && VIBES.has(body.vibe) ? (body.vibe as Vibe) : undefined;
         if (user.tier !== "inner" && user.role !== "founder" && vibe && vibe !== "warm") {
-          return error("Inner Circle unlocks every mood");
+          return error("Membership unlocks every mood");
         }
         await saveCompanionWindow(user.id, companionId, {
           language: typeof body.language === "string" && isLanguageId(body.language) ? body.language : undefined,

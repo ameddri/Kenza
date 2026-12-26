@@ -4,12 +4,12 @@ import type { PublicUser } from "./types";
 
 // Checks and counts in one statement, so parallel requests cannot slip past the limit.
 export async function spendDaily(
-  user: Pick<PublicUser, "id" | "role" | "tier">,
+  user: Pick<PublicUser, "id" | "role">,
   kind: UsageKind,
   amount = 1,
 ): Promise<boolean> {
   if (user.role === "founder") return true;
-  const limit = dailyLimit(user.tier, kind);
+  const limit = dailyLimit(kind);
   if (amount > limit) return false;
   await ensureDb();
   const row = await sqlOne<{ used: number }>(

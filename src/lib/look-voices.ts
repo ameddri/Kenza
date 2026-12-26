@@ -7,8 +7,8 @@ export const LOOK_VOICES: Record<SignatureLookId, { studio: string; standard: st
   burgundy: { studio: "ROkSP7oeR0SRS2aHJXMo", standard: "pFZP5JQG7iQjIQuC4Bku" },
   // Simone: smooth, warm and charming. Sarah: warm and mature.
   black: { studio: "UUJQxu3AfJfGXcYQ8nSu", standard: "EXAVITQu4vr4xnSDxMaL" },
-  // Zineb: soft Moroccan voice. Matilda: warm alto.
-  arabian: { studio: "OkvscQPiKDkzin6sa2HL", standard: "XrExE9yKIg1WjnnlVkGX" },
+  // Ghalia: native Moroccan Darija, mixes in French. Matilda: warm alto.
+  arabian: { studio: "ugVysa6SU3kBjf7zmeSV", standard: "XrExE9yKIg1WjnnlVkGX" },
 };
 
 export function voicesForLook(look?: string | null) {

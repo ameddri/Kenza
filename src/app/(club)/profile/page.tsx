@@ -28,7 +28,7 @@ export default function ProfilePage() {
         <div style={{ display: "flex", justifyContent: "center" }}>
           <Avatar size={88} />
         </div>
-        <p className="gold" style={{ letterSpacing: "0.18em", fontSize: 12 }}>FOUNDING BADGE</p>
+        <p className="gold" style={{ letterSpacing: "0.18em", fontSize: 12 }}>MEMBER BADGE</p>
         <h1 className="serif" style={{ fontSize: 56, margin: "6px 0" }}>{formatMemberNumber(user.memberNumber)}</h1>
         <h2 className="serif" style={{ margin: 0 }}>{user.name}</h2>
         <p className="muted">{tierLabel(user.tier)} · {user.email}</p>

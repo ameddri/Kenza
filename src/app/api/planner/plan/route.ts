@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   const user = await requireMember();
   if (user instanceof NextResponse) return user;
   if (user.tier !== "inner" && user.role !== "founder") {
-    return error("Plan My Day is an Inner Circle ritual", 403);
+    return error("Plan My Day is for members", 403);
   }
   if (!rateLimit(`plan:${user.id}`, 10, 60_000)) return error("Give the day a moment", 429);
   const body = await readJson(request);
