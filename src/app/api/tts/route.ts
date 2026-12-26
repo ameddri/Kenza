@@ -2,6 +2,7 @@ import { requireMember } from "@/lib/auth";
 import { error, json, rateLimit, readJson } from "@/lib/http";
 import { ttsProvider } from "@/lib/integrations";
 import { isTtsAudio, MAX_TTS_CHARS, synthesizeSpeech } from "@/lib/tts";
+import { spendDaily } from "@/lib/usage";
 import { NextResponse } from "next/server";
 
 export async function GET() {
@@ -26,6 +27,10 @@ export async function POST(request: Request) {
   if (text.length > MAX_TTS_CHARS) return error("That line is too long to speak");
 
   if (!founderTest && !(await ttsProvider())) return error("Neural voice is not configured", 503);
+
+  if (!(await spendDaily(user, "voice", text.length))) {
+    return error("Her studio voice is done for today. Your browser voice takes over until midnight UTC.", 429);
+  }
 
   const audio = await synthesizeSpeech(text, { elevenLabsOnly: founderTest });
   if (!isTtsAudio(audio)) {

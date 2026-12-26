@@ -3,6 +3,7 @@ import { generateDayPlan } from "@/lib/ai";
 import { loadTasks } from "@/lib/club";
 import { aiProvider } from "@/lib/integrations";
 import { error, json, rateLimit, readJson } from "@/lib/http";
+import { spendDaily } from "@/lib/usage";
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
@@ -14,6 +15,7 @@ export async function POST(request: Request) {
   if (!rateLimit(`plan:${user.id}`, 10, 60_000)) return error("Give the day a moment", 429);
   const body = await readJson(request);
   const brainDump = typeof body?.brainDump === "string" ? body.brainDump.slice(0, 2000) : "";
+  if (!(await spendDaily(user, "plan"))) return error("That's all the day plans for today. Try again tomorrow.", 429);
   const tasks = await loadTasks(user.id);
   const plan = await generateDayPlan({
     name: user.name,

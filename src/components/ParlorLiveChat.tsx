@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { AnimatedCompanion } from "@/components/AnimatedCompanion";
 import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/client";
+import { CHAT_LIMIT_MESSAGE } from "@/lib/daily-limits";
 import { DEFAULT_COMPANION } from "@/lib/companion-catalog";
 import type { LanguageId } from "@/lib/languages";
 import {
@@ -318,6 +319,10 @@ export function ParlorLiveChat() {
           return text;
         }
       } catch (err) {
+        if (err instanceof Error && err.message === CHAT_LIMIT_MESSAGE) {
+          await revealWords(CHAT_LIMIT_MESSAGE, onPartial);
+          return CHAT_LIMIT_MESSAGE;
+        }
         setError(err instanceof Error ? err.message : "The live reply paused. Showing a local answer.");
       }
     }

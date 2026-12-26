@@ -15,7 +15,7 @@ export default function TermsPage() {
         <p>You must be 18 or older to join. We may close any account that belongs to someone younger.</p>
       </Section>
       <Section title="Price and free trial">
-        <p>Founding Member is US$19 a month. Inner Circle is US$29 a month. New memberships start with a 5-day free trial, and you add a card when you start. When the trial ends, your card is charged and the plan renews every month until you cancel.</p>
+        <p>Founding Member is US$19 a month. Inner Circle is US$29 a month. Your first membership starts with a 5-day free trial, one per person, and you add a card when you start. When the trial ends, your card is charged and the plan renews every month until you cancel.</p>
       </Section>
       <Section title="Cancelling">
         <p>Cancel any time on your <Link href="/account" className="gold">account page</Link>. If you cancel during the trial, you are not charged. If you cancel later, you keep access until the end of the month you paid for. See <Link href="/refunds" className="gold">Refunds</Link>.</p>
@@ -24,7 +24,7 @@ export default function TermsPage() {
         <p>AI replies can be wrong or made up. They are for company and fun, not medical, legal, financial, or mental health advice. The AI can&apos;t get help for you. In an emergency, call your local emergency number. In Canada or the US, you can call or text 988 if you are thinking about suicide.</p>
       </Section>
       <Section title="Fair use">
-        <p>Don&apos;t use the club to break the law, to ask for sexual content, or to try to get into other people&apos;s accounts. Message limits apply so one account can&apos;t overload the service.</p>
+        <p>Don&apos;t use the club to break the law, to ask for sexual content, or to try to get into other people&apos;s accounts. Daily limits on messages, voice, voice notes, and day plans keep one account from overloading the service. They reset at midnight UTC.</p>
       </Section>
       <Section title="Your rights">
         <p>Nothing here takes away rights that consumer law gives you where you live.</p>

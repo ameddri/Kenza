@@ -3,7 +3,8 @@ import { requireUser } from "@/lib/auth";
 import { foundingStats } from "@/lib/club";
 import { sql, sqlOne } from "@/lib/db";
 import { error, json, readJson } from "@/lib/http";
-import { TRIAL_DAYS } from "@/lib/membership";
+import { subscriptionAllowsAccess, TRIAL_DAYS } from "@/lib/membership";
+import { trialAvailable } from "@/lib/trial";
 import { amountFor, getStripe, priceIdFor, stripeConfigured } from "@/lib/stripe";
 
 export async function POST(request: Request) {
@@ -20,6 +21,9 @@ export async function POST(request: Request) {
   if (!confirmed?.age_confirmed_at) {
     await sql("update users set age_confirmed_at = now() where id = $1", [user.id]);
   }
+  if (user.tier !== "none" && subscriptionAllowsAccess(user.subscriptionStatus)) {
+    return error("You already have a membership. Manage it on your account page.", 409);
+  }
   const stats = await foundingStats();
   if (stats.remaining <= 0 && user.tier === "none") return error("The Founding Circle is full");
 
@@ -31,6 +35,7 @@ export async function POST(request: Request) {
   if (!stripe) return error("Checkout is unavailable", 503);
   const origin = new URL(request.url).origin;
   const priceId = priceIdFor(tier);
+  const withTrial = await trialAvailable(user.id);
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
     customer_email: user.email,
@@ -39,7 +44,7 @@ export async function POST(request: Request) {
     payment_method_collection: "always",
     metadata: { userId: user.id, tier },
     subscription_data: {
-      trial_period_days: TRIAL_DAYS,
+      ...(withTrial ? { trial_period_days: TRIAL_DAYS } : {}),
       metadata: { userId: user.id, tier },
     },
     line_items: [

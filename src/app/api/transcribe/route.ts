@@ -1,6 +1,7 @@
 import { requireMember } from "@/lib/auth";
 import { runtimeKeys } from "@/lib/integrations";
 import { error, json, rateLimit } from "@/lib/http";
+import { spendDaily } from "@/lib/usage";
 import { NextResponse } from "next/server";
 
 const MAX_AUDIO_BYTES = 2_500_000;
@@ -18,6 +19,10 @@ export async function POST(request: Request) {
   const keys = await runtimeKeys();
   if (!keys.openai) {
     return error("Speech transcription needs the OpenAI key, or Chrome speech recognition", 503);
+  }
+
+  if (!(await spendDaily(user, "transcribe"))) {
+    return error("That's all the voice notes for today. You can still type.", 429);
   }
 
   const upload = new FormData();

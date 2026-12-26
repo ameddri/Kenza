@@ -16,6 +16,7 @@ function JoinForm() {
   const initialTier = params.get("tier") === "inner" ? "inner" : "founding";
   const [tier, setTier] = useState<"founding" | "inner">(initialTier);
   const [user, setUser] = useState<PublicUser | null>(null);
+  const [trial, setTrial] = useState(true);
   const [stripeReady, setStripeReady] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -27,10 +28,11 @@ function JoinForm() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api<{ user: PublicUser | null; stripeReady: boolean }>("/api/me")
+    api<{ user: PublicUser | null; stripeReady: boolean; trialAvailable: boolean }>("/api/me")
       .then((data) => {
         setUser(data.user);
         setStripeReady(data.stripeReady);
+        setTrial(data.trialAvailable);
         if (data.user && hasClubAccess(data.user)) router.replace("/lounge");
       })
       .catch(() => undefined);
@@ -86,8 +88,9 @@ function JoinForm() {
     }
   }
 
-  const priceLine = tier === "inner" ? "5-day free trial, then $29/mo" : "5-day free trial, then $19/mo";
-  const actionLabel = busy ? "Preparing…" : "Start 5-day free trial";
+  const price = tier === "inner" ? "$29/mo" : "$19/mo";
+  const priceLine = trial ? `5-day free trial, then ${price}` : `${price}, charged today`;
+  const actionLabel = busy ? "Preparing…" : trial ? "Start 5-day free trial" : `Rejoin for ${price}`;
 
   return (
     <div className="shell" style={{ display: "grid", placeItems: "center", padding: 20 }}>
@@ -104,7 +107,11 @@ function JoinForm() {
           <button className={`chip ${tier === "inner" ? "active" : ""}`} onClick={() => setTier("inner")}>Inner Circle · $29</button>
         </div>
         <p className="gold" style={{ marginTop: 0 }}>{priceLine}</p>
-        <p className="muted">Your card is saved at checkout. Billing starts after 5 days and repeats monthly unless you cancel on your account page.</p>
+        <p className="muted">
+          {trial
+            ? "Your card is saved at checkout. Billing starts after 5 days and repeats monthly unless you cancel on your account page."
+            : "You already used your free trial, so your card is charged today and every month until you cancel on your account page."}
+        </p>
         <AiNotice />
         <p className="muted">Kenza Club is for adults 18 and older. Conversation stays romantic, tasteful, and never explicit.</p>
         {!stripeReady && (

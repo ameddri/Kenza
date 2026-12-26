@@ -20,6 +20,9 @@ import { newId } from "@/lib/crypto";
 import { sql } from "@/lib/db";
 import { error, json, rateLimit, readJson } from "@/lib/http";
 import type { ChatMessage, Vibe } from "@/lib/types";
+import { CHAT_LIMIT_MESSAGE } from "@/lib/daily-limits";
+import { safetyReply } from "@/lib/safety";
+import { spendDaily } from "@/lib/usage";
 import { NextResponse } from "next/server";
 
 const VIBES = new Set(["warm", "playful", "deep", "hype"]);
@@ -115,6 +118,8 @@ export async function POST(request: Request) {
   if (!rateLimit(`chat:${user.id}`, 30, 60_000)) return error(`Give ${companion.name} a breath`, 429);
   const content = typeof body?.content === "string" ? body.content.trim() : "";
   if (!content || content.length > 2000) return error("Write a shorter message");
+  // Crisis and "are you real?" answers are free and must always get through.
+  if (!safetyReply({ message: content }) && !(await spendDaily(user, "chat"))) return error(CHAT_LIMIT_MESSAGE, 429);
   let vibe = companion.vibe;
   if (typeof body?.vibe === "string" && VIBES.has(body.vibe)) vibe = body.vibe as Vibe;
   if (user.tier !== "inner" && user.role !== "founder") vibe = "warm";

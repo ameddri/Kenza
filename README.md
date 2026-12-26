@@ -15,6 +15,10 @@ The app uses Postgres when `DATABASE_URL` is set, and a local PGlite database ot
 
 New members start a 5-day free trial through Stripe Checkout, then continue at $19/mo for Founding Member or $29/mo for Inner Circle unless they cancel. Membership access opens when the Stripe subscription is `trialing` or `active`. Join, trial checkout, and the waitlist all require an 18+ confirmation.
 
+Each account gets one free trial. Someone who comes back after cancelling is charged at checkout, and the join page says so.
+
+Daily limits per member are in `src/lib/daily-limits.ts` and reset at midnight UTC. The founder has no limit, and crisis replies never count.
+
 Until Stripe keys are configured, checkout stays closed and the waitlist remains available.
 
 The companion lounge is a private video-call style conversation. Members can choose a mood and a language, including Auto-detect. Replies stay tasteful and non-explicit. Lounge starter chips send a first line immediately. Parlor games answer with varied host reactions whose warmth follows the joke, the guess, or the score.
